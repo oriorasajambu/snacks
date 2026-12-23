@@ -84,13 +84,13 @@ export function drawLogoSnake(theme: ThemeManifest): Canvas2D {
   const ctx = c.getContext('2d') as CanvasRenderingContext2D;
   const col = theme.colors;
   const y = (HEAD_SIZE - SPRITE_SIZE) / 2;
-  // Body: four cells with the same tube shading as the game.
+  // Body: the same lit tube as the game (shadow, highlight, body).
   ctx.fillStyle = col.snakeOutline;
-  ctx.fillRect(1, y + 1, 33, 6);
-  ctx.fillStyle = col.snakeBody;
-  ctx.fillRect(1, y + 1, 33, 5);
+  ctx.fillRect(2, y + 2, 32, 6);
   ctx.fillStyle = col.snakeHighlight;
-  ctx.fillRect(2, y + 2, 31, 1);
+  ctx.fillRect(1, y + 1, 32, 6);
+  ctx.fillStyle = col.snakeBody;
+  ctx.fillRect(2, y + 2, 31, 5);
   const head = atlas.headOpen[1];
   if (head) ctx.drawImage(head, 30, 0);
   const food = atlas.food[0];

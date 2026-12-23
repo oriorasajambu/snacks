@@ -241,41 +241,23 @@ export class BoardRenderer {
     const col = this.theme.colors;
     const u = cs / CELL;
     const px = (v: number) => Math.round(v * u);
-    const last = count - 2;
-    // The tube is 6 sprite pixels wide: a shade edge underneath, the body on
-    // top of it, and a highlight line. The last piece is the tail: thinner.
+    // The snake is one tube, lit from the top left. Each path point stands for
+    // a square of the cell; a piece between two points is their bounding box,
+    // so the union of pieces bends cleanly round corners. Three layers, each
+    // drawn whole before the next: shadow (shifted 1 px down-right),
+    // highlight, then the body (the highlight square minus its top-left
+    // edge). What is left shows a highlight along every top and left edge and
+    // a shadow along every bottom and right edge, unbroken through the bends,
+    // with the off corners trimmed for a rounded look.
+    const lo = px(1);
+    const hi = px(7);
+    const one = Math.max(1, px(1));
     ctx.fillStyle = col.snakeOutline;
-    for (let i = 0; i <= last; i++) {
-      const tail = i === last;
-      bar(
-        ctx,
-        pts,
-        i,
-        i + 1,
-        cs,
-        px(tail ? 2 : 1),
-        px(tail ? 2 : 1),
-        Math.max(1, px(tail ? 4 : 6)),
-      );
-    }
+    tube(ctx, pts, count, lo + one, hi);
+    ctx.fillStyle = col.snakeHighlight;
+    tube(ctx, pts, count, lo, hi - one);
     ctx.fillStyle = col.snakeBody;
-    for (let i = 0; i <= last; i++) {
-      const tail = i === last;
-      bar(
-        ctx,
-        pts,
-        i,
-        i + 1,
-        cs,
-        px(tail ? 2 : 1),
-        px(tail ? 2 : 1),
-        Math.max(1, px(tail ? 3 : 5)),
-      );
-    }
-    if (cs >= 4) {
-      ctx.fillStyle = col.snakeHighlight;
-      for (let i = 0; i < last; i++) bar(ctx, pts, i, i + 1, cs, px(2), px(2), Math.max(1, px(1)));
-    }
+    tube(ctx, pts, count, lo + one, hi - one);
 
     // Head sprite on top.
     const dir: Dir = cur.dir;
@@ -298,28 +280,28 @@ export class BoardRenderer {
 }
 
 /**
- * Fills the bar joining two path points (both cells and the space between).
- * `along` trims both ends along the bar; `cross` and `thick` place it across.
+ * Fills the tube through a path. Each point covers the square [a, b) of its
+ * cell (in board pixels, both axes); each piece is the bounding box of two
+ * neighbouring squares.
  */
-function bar(
+function tube(
   ctx: CanvasRenderingContext2D,
   pts: Int32Array,
-  i: number,
-  j: number,
-  cs: number,
-  along: number,
-  cross: number,
-  thick: number,
+  count: number,
+  a: number,
+  b: number,
 ): void {
-  const ax = pts[i * 2] as number;
-  const ay = pts[i * 2 + 1] as number;
-  const bx = pts[j * 2] as number;
-  const by = pts[j * 2 + 1] as number;
-  const x0 = Math.min(ax, bx);
-  const y0 = Math.min(ay, by);
-  const len = (ay === by ? Math.abs(bx - ax) : Math.abs(by - ay)) + cs - 2 * along;
-  if (ay === by) ctx.fillRect(x0 + along, y0 + cross, len, thick);
-  else ctx.fillRect(x0 + cross, y0 + along, thick, len);
+  for (let i = 0; i < count - 1; i++) {
+    const ax = pts[i * 2] as number;
+    const ay = pts[i * 2 + 1] as number;
+    const bx = pts[i * 2 + 2] as number;
+    const by = pts[i * 2 + 3] as number;
+    const x0 = Math.min(ax, bx) + a;
+    const y0 = Math.min(ay, by) + a;
+    const x1 = Math.max(ax, bx) + b;
+    const y1 = Math.max(ay, by) + b;
+    ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+  }
 }
 
 /**

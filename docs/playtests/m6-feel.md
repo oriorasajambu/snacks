@@ -30,3 +30,8 @@ Still to check on a real phone:
 - The red dot before REPLAY was a text character that sat below the text's centre line. It is now a square drawn with CSS and centred with the text.
 - The replay bar covered the bottom two rows of the board, which could hide food. It now sits under the board in the controls area.
 - The crash face (green lids with dark crosses) was hard to see on a phone. It now has dark X marks on white eyes, as easy to see as the open eyes.
+
+## Third follow-up after Rio's phone test
+
+- Bends looked wrong: each body piece was drawn as its own bar, so the highlight stripe crossed itself in a "+" at every bend, the shadow broke at corners, and the thinner tail and the neck left notches. The body is now drawn as one tube lit from the top left: a shadow layer shifted 1 px down and right, a highlight layer, then the body. The highlight runs unbroken along every top and left edge and the shadow along every bottom and right edge, through bends and while gliding. The tail is the same width as the body, and the head's bottom rows are empty so the tube shows through at the neck.
+- Close-ups: `docs/images/body-corners.png`.
