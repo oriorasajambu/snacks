@@ -275,13 +275,6 @@ export class BoardRenderer {
     if (cs >= 4) {
       ctx.fillStyle = col.snakeHighlight;
       for (let i = 0; i < last; i++) bar(ctx, pts, i, i + 1, cs, px(2), px(2), Math.max(1, px(1)));
-      // A belly mark on every other still cell gives the body a banded look.
-      ctx.fillStyle = col.snakeOutline;
-      for (let i = 2; i < count - 2; i += 2) {
-        const x = pts[i * 2] as number;
-        const y = pts[i * 2 + 1] as number;
-        ctx.fillRect(x + px(3), y + px(3), Math.max(1, px(2)), Math.max(1, px(2)));
-      }
     }
 
     // Head sprite on top.

@@ -853,10 +853,23 @@ button {
 }
 
 .replay-bar {
-  position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: 8px;
+  display: none;
+  width: min(100%, 420px);
+}
+
+.app[data-screen='replay'] .controls {
+  display: flex;
+}
+
+.app[data-screen='replay'] .dpad {
+  display: none;
+}
+
+.app[data-screen='replay'] .replay-bar {
+  display: block;
+}
+
+.replay-bar-inner {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -867,10 +880,30 @@ button {
 
 .replay-bar .rec {
   flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-size: 8px;
+  line-height: 1;
   color: var(--danger);
   padding-left: 6px;
+}
+
+/* A square pixel dot, drawn with CSS so it sits on the text's centre line. */
+.rec-dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  background: currentColor;
   animation: blink 1.2s steps(2) infinite;
+}
+
+.replay-bar .rec.paused {
+  color: var(--text-dim);
+}
+
+.replay-bar .rec.paused .rec-dot {
+  animation: none;
 }
 
 /* Focus rings only for keyboard players. */

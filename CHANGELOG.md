@@ -24,7 +24,7 @@ All notable changes to Snacks are recorded here. Versions follow [Semantic Versi
 - Daily challenge: one board per UTC day for everyone, always Normal at 20x20, unlimited tries with the best counting and the first try shown, a countdown to the next one, and a share line (`Snacks Daily #12 · 47`) through the share sheet on phones or the clipboard elsewhere.
 - Settings: sound on or off, reduced motion (follows the device by default), controls (swipe, D-pad or both), D-pad side, and theme.
 - Sound effects made with Web Audio (no audio files): eat, turn, crash, new best, board cleared, countdown, pause and menu clicks. Audio starts on the first tap or key and pauses while the page is hidden.
-- Replays: watch the last 3 seconds or the whole run from game over, and best runs from the Best runs screen, with pause and 1x, 2x or 4x speed. Old-version replays are refused with a message.
+- Replays (controls sit under the board, so they never cover it): watch the last 3 seconds or the whole run from game over, and best runs from the Best runs screen, with pause and 1x, 2x or 4x speed. Old-version replays are refused with a message.
 - The snake opens its jaws wide when food is right ahead and blinks every few seconds (with a double blink now and then); the title picture and app icons are drawn from the theme's sprites.
 - Head sprites are 12x12 (the cell plus 2 px around it), so the eyes are big enough to read on a phone and the open mouth has room for jaws, fangs and a tongue.
 - Installable app that works offline (`vite-plugin-pwa`): manifest, icons drawn from the Classic sprites (`npm run icons`), every game file cached. A new version is offered with a banner on the menus, never during a run.

@@ -65,6 +65,7 @@ export class App {
     modeLabel: HTMLElement;
     pause: HTMLButtonElement;
     toast: HTMLElement;
+    replayBar: HTMLElement;
   };
 
   constructor(mount: HTMLElement) {
@@ -92,16 +93,19 @@ export class App {
       pause,
     );
     const stage = h('main', { class: 'stage' }, h('div', { class: 'board-wrap' }, canvas, overlay));
+    // Replay controls live under the board, so they never hide part of it.
+    const replayBar = h('div', { class: 'replay-bar' });
     const controls = h(
       'div',
       { class: 'controls' },
       createDpad((d) => this.onDir(d)),
+      replayBar,
     );
     const menu = h('div', { class: 'menu-layer' });
     const toast = h('div', { class: 'toast', role: 'status' });
     const root = h('div', { class: 'app' }, hud, stage, controls, menu, toast);
     mount.replaceChildren(root);
-    this.el = { root, stage, overlay, menu, score, best, modeLabel, pause, toast };
+    this.el = { root, stage, overlay, menu, score, best, modeLabel, pause, toast, replayBar };
 
     this.renderer = new BoardRenderer(canvas);
     this.renderer.setTheme(getTheme(this.store.settings.theme));
@@ -401,6 +405,7 @@ export class App {
   private setScreen(screen: Screen): void {
     this.screen = screen;
     this.el.root.dataset.screen = screen;
+    if (screen !== 'replay') this.el.replayBar.replaceChildren();
     this.maybeShowUpdate();
     if (screen === 'game' || screen === 'replay') this.el.menu.replaceChildren();
   }
@@ -817,11 +822,17 @@ export class App {
       },
       `${s.speed}x`,
     );
-    this.el.overlay.replaceChildren(
+    this.el.overlay.replaceChildren();
+    this.el.replayBar.replaceChildren(
       h(
         'div',
-        { class: 'replay-bar' },
-        h('span', { class: 'rec' }, s.isPaused ? 'PAUSED' : '● REPLAY'),
+        { class: 'replay-bar-inner' },
+        h(
+          'span',
+          { class: `rec${s.isPaused ? ' paused' : ''}` },
+          h('span', { class: 'rec-dot', 'aria-hidden': 'true' }),
+          s.isPaused ? 'PAUSED' : 'REPLAY',
+        ),
         h(
           'button',
           { class: 'chip', type: 'button', onclick: () => this.toggleReplayPause() },
@@ -848,6 +859,7 @@ export class App {
       h('p', { class: 'big-score' }, String(this.session.state.score)),
       h('button', { class: 'btn', type: 'button', onclick: () => this.replayExit() }, 'Back'),
     );
+    this.el.replayBar.replaceChildren();
     this.el.overlay.replaceChildren(panel);
     (panel.querySelector('button') as HTMLButtonElement).focus({ preventScroll: true });
   }

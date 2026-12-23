@@ -67,13 +67,13 @@ export const classic: ThemeManifest = {
       '............',
       '............',
     ],
-    // Crossed-out eyes after a crash.
+    // Crossed-out eyes after a crash: dark X marks on the whites, as easy to see as the open eyes.
     headDead: [
       '............',
       '.ooo....ooo.',
-      'okgkooookgko',
-      'ogkggllggkgo',
-      'okgkggggkgko',
+      'okwkooookwko',
+      'owkwgllgwkwo',
+      'okwkggggkwko',
       '.oooggggooo.',
       '..oggggggo..',
       '..oggggggo..',
