@@ -2,10 +2,11 @@ import type { GameConfig } from '../engine';
 import { hashString } from '../rng';
 
 /**
- * The first day of the daily challenge: Daily #1. Set to the day V1 goes
- * live.
+ * The first day of the daily challenge: Daily #1. This is the UTC day that was
+ * live when 1.0.0 was released (early on Dec 24 in Jakarta). Never change it
+ * after release: day numbers in share lines would shift.
  */
-export const LAUNCH_DAY = '2026-12-24';
+export const LAUNCH_DAY = '2026-12-23';
 
 export const DAILY_WIDTH = 20;
 export const DAILY_HEIGHT = 20;

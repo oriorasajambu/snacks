@@ -12,6 +12,6 @@ What felt off, and what was fixed:
 
 Still to look at:
 
-- `LAUNCH_DAY` in `src/daily/daily.ts` is a placeholder. It must be set to the day V1 goes live, so that day is Daily #1. Until then the daily shows a number of 0 or below.
+- `LAUNCH_DAY` was set at the 1.0.0 release to 2026-12-23 (UTC), the board that was live when Rio said go.
 - The landscape board is small on short phones because the HUD takes a full row; a slimmer landscape HUD may help.
 - The title's pixel snake is drawn with CSS box-shadows and looks rough; it gets a proper sprite in milestone 6.
