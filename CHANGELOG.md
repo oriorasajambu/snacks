@@ -4,6 +4,10 @@ All notable changes to Snacks are recorded here. Versions follow [Semantic Versi
 
 ## Unreleased
 
+## 1.0.0 - 2026-12-23
+
+First release. Daily #1 is the board of 2026-12-23 (UTC), the day that was live at release (Dec 24 in Jakarta, until 7 AM).
+
 ### Added
 
 - Project scaffold: Vite, TypeScript (strict), ESLint, Prettier, Vitest.

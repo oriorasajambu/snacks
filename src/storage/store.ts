@@ -1,6 +1,7 @@
 import type { PresetId } from '../engine';
 import { decodeReplay, encodeReplay } from '../replay';
 import type { Replay } from '../replay';
+import { dayNumber } from '../daily/daily';
 
 export const STORAGE_KEY = 'snacks:v1';
 export const SCHEMA_VERSION = 1;
@@ -97,7 +98,12 @@ export function migrate(raw: unknown): SaveData {
   }
   const daily: Record<string, DailyEntry> = {};
   for (const [k, e] of Object.entries((data.daily ?? {}) as Record<string, DailyEntry>)) {
-    if (e && typeof e.best === 'number') daily[k] = e;
+    if (!e || typeof e.best !== 'number') continue;
+    // Key by the day number worked out from the date, so results saved before
+    // the launch day was set still land on the right daily.
+    const key = /^\d{4}-\d{2}-\d{2}$/.test(e.dayKey ?? '') ? String(dayNumber(e.dayKey)) : k;
+    const prev = daily[key];
+    if (!prev || e.best > prev.best) daily[key] = e;
   }
   return { schema: SCHEMA_VERSION, settings, best, daily };
 }

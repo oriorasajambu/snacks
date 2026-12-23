@@ -117,6 +117,18 @@ describe('storage', () => {
     expect(s.settings.muted).toBe(true);
   });
 
+  it('re-keys saved dailies by their date', () => {
+    const kv = new MemoryKV();
+    kv.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        schema: 1,
+        daily: { '0': { dayKey: LAUNCH_DAY, first: 4, best: 9, attempts: 2 } },
+      }),
+    );
+    expect(new Store(kv).daily(1)).toMatchObject({ best: 9, attempts: 2 });
+  });
+
   it('repairs corrupt data', () => {
     const kv = new MemoryKV();
     kv.setItem(STORAGE_KEY, '{not json');
