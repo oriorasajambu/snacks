@@ -16,7 +16,8 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "icons": "node scripts/make-icons.mjs"
+    "icons": "node scripts/make-icons.mjs",
+    "replay": "node scripts/replay-check.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

@@ -8,6 +8,20 @@ A pixel-art snake game for the browser, playable offline as an installable app.
 
 The engine is deterministic and has no ties to the browser, so an AI can play it later.
 
+## Sharing runs
+
+Every game-over screen has a Share button. It makes a link with the whole run packed into the part after `#`, so nothing is sent to a server and it works on GitHub Pages. Opening the link shows the run with Watch and "Play this seed". A typical run is a few hundred characters; even a full-board win stays under a hundred, thanks to compression.
+
+For debugging (including future AI runs), re-run a shared link or a downloaded replay file headless:
+
+```sh
+npm run replay -- "https://oriorasajambu.me/snacks/#r=..."
+npm run replay -- snacks-chill-31-2026-12-24.json
+npm run replay -- "<link>" --json   # also print the decoded replay
+```
+
+It prints the board, seed and recorded result, re-runs the engine, and says MATCH or MISMATCH. A link from a different engine version is refused with a message, never replayed wrongly.
+
 ## Develop
 
 ```sh

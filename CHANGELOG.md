@@ -27,4 +27,7 @@ All notable changes to Snacks are recorded here. Versions follow [Semantic Versi
 - Replays (controls sit under the board, so they never cover it): watch the last 3 seconds or the whole run from game over, and best runs from the Best runs screen, with pause and 1x, 2x or 4x speed. Old-version replays are refused with a message.
 - The snake opens its jaws wide when food is right ahead and blinks every few seconds (with a double blink now and then); the title picture and app icons are drawn from the theme's sprites.
 - Head sprites are 12x12 (the cell plus 2 px around it), so the eyes are big enough to read on a phone and the open mouth has room for jaws, fangs and a tongue.
+- Share any run: the game-over screen's Share button makes a link with the whole replay in the URL fragment (compact binary, compressed, with a checksum). Opening it shows the run with Watch and "Play this seed" (Retry keeps the seed). Links from another engine version or damaged links get a clear message. The daily's share line now links to the run too.
+- Copy data and Download on game over and on shared runs give the replay as JSON for debugging.
+- `npm run replay` decodes a share link or replay file and re-runs it headless, reporting MATCH or MISMATCH.
 - Installable app that works offline (`vite-plugin-pwa`): manifest, icons drawn from the Classic sprites (`npm run icons`), every game file cached. A new version is offered with a banner on the menus, never during a run.
