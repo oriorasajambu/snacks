@@ -1,6 +1,6 @@
 import { Sfx } from '../audio/sfx';
 import type { Dir, GameEvent, GameState, PresetId } from '../engine';
-import { dailyFor, msUntilNextDay, shareText } from '../daily/daily';
+import { dailyFor, dayNumber, msUntilNextDay, shareText } from '../daily/daily';
 import { PRESETS, PRESET_ORDER } from '../game/presets';
 import { createDpad } from '../input/dpad';
 import { bindKeyboard } from '../input/keyboard';
@@ -14,14 +14,22 @@ import type { ControlStyle } from '../storage/store';
 import { getTheme, THEMES } from '../themes';
 import { h } from '../ui/dom';
 import { formatCountdown } from '../ui/format';
-import { shareOrCopy } from '../ui/share';
+import { copyText, downloadText, shareOrCopy } from '../ui/share';
+import {
+  decodeShareCode,
+  encodeShareCode,
+  shareCodeFromUrl,
+  shareUrl,
+  ShareLinkError,
+} from '../replay/share';
+import type { SharedRun } from '../replay/share';
 import { configFor } from './modes';
 import type { Mode } from './modes';
 import { setupPwa } from './pwa';
 import { GameSession, lastSecondsTick } from './session';
 
 /** Which screen is up. Menus cover the whole app; in-game states sit on the board. */
-type Screen = 'title' | 'picker' | 'settings' | 'best' | 'game' | 'replay';
+type Screen = 'title' | 'picker' | 'settings' | 'best' | 'game' | 'replay' | 'shared';
 type GameView = 'ready' | 'playing' | 'paused' | 'countdown' | 'over';
 
 const COUNTDOWN_STEP_MS = 600;
@@ -167,6 +175,8 @@ export class App {
 
     this.newSession();
     this.showTitle();
+    void this.openSharedFromUrl();
+    window.addEventListener('hashchange', () => void this.openSharedFromUrl());
     setupPwa((apply) => {
       this.pendingUpdate = apply;
       this.maybeShowUpdate();
@@ -243,7 +253,7 @@ export class App {
     this.el.modeLabel.textContent =
       this.mode.kind === 'daily'
         ? `DAILY #${this.mode.daily.number}`
-        : PRESETS[this.mode.preset].label.toUpperCase();
+        : `${PRESETS[this.mode.preset].label.toUpperCase()}${this.mode.seed !== undefined ? ' · SEED' : ''}`;
     this.layout();
   }
 
@@ -722,15 +732,6 @@ export class App {
         daily ? 'Try again' : 'Retry',
       ),
     ];
-    if (daily) {
-      buttons.push(
-        h(
-          'button',
-          { class: 'btn share', type: 'button', onclick: () => void this.share(state.score) },
-          'Share',
-        ),
-      );
-    }
     const backToOver = () => this.returnToOver();
     buttons.push(
       h(
@@ -755,13 +756,25 @@ export class App {
           'Replay',
         ),
       ),
-    );
-    buttons.push(
       h(
-        'button',
-        { class: 'btn secondary', type: 'button', onclick: () => this.showTitle() },
-        'Menu',
+        'div',
+        { class: 'btn-row' },
+        h(
+          'button',
+          {
+            class: 'btn share',
+            type: 'button',
+            onclick: () => void this.shareRun(this.runFor(replay)),
+          },
+          'Share',
+        ),
+        h(
+          'button',
+          { class: 'btn secondary', type: 'button', onclick: () => this.showTitle() },
+          'Menu',
+        ),
       ),
+      this.dataLinks(this.runFor(replay)),
     );
     return h(
       'div',
@@ -899,13 +912,155 @@ export class App {
         : PRESETS[this.mode.preset].label.toUpperCase();
   }
 
-  private async share(score: number): Promise<void> {
-    if (this.mode.kind !== 'daily') return;
-    const entry = this.store.daily(this.mode.daily.number);
-    const url = `${location.origin}${import.meta.env.BASE_URL}`;
-    const result = await shareOrCopy(shareText(this.mode.daily.number, entry?.best ?? score, url));
-    if (result === 'copied') this.toast('Copied to clipboard');
-    else if (result === 'failed') this.toast('Could not share');
+  // ---------- sharing ----------
+
+  /** The run behind a replay, with the mode it was played in. */
+  private runFor(replay: Replay): SharedRun {
+    return {
+      replay,
+      mode:
+        this.mode.kind === 'daily'
+          ? { kind: 'daily', dayKey: this.mode.daily.key }
+          : { kind: 'classic' },
+    };
+  }
+
+  private runTitle(run: SharedRun): string {
+    if (run.mode.kind === 'daily')
+      return `Snacks Daily #${dayNumber(run.mode.dayKey)} · ${run.replay.score}`;
+    return `Snacks ${PRESETS[run.replay.config.preset].label} · ${run.replay.score}`;
+  }
+
+  /** Shares a run as a link that opens its replay. */
+  private async shareRun(run: SharedRun): Promise<void> {
+    try {
+      const code = await encodeShareCode(run);
+      const url = shareUrl(`${location.origin}${import.meta.env.BASE_URL}`, code);
+      const text =
+        run.mode.kind === 'daily'
+          ? shareText(dayNumber(run.mode.dayKey), run.replay.score)
+          : this.runTitle(run);
+      const result = await shareOrCopy(text, url);
+      if (result === 'copied') this.toast('Link copied');
+      else if (result === 'failed') this.toast('Could not share');
+    } catch {
+      this.toast('Could not make the link');
+    }
+  }
+
+  /** Small debug links: copy the replay as JSON, or download it as a file. */
+  private dataLinks(run: SharedRun): HTMLElement {
+    const json = () => JSON.stringify(run, null, 2);
+    const name = () => {
+      const c = run.replay.config;
+      const when = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+      const tag = run.mode.kind === 'daily' ? `daily-${run.mode.dayKey}` : c.preset;
+      return `snacks-${tag}-${run.replay.score}-${when}.json`;
+    };
+    return h(
+      'div',
+      { class: 'data-links' },
+      h(
+        'button',
+        {
+          class: 'link-btn',
+          type: 'button',
+          onclick: async () =>
+            this.toast((await copyText(json())) ? 'Replay data copied' : 'Could not copy'),
+        },
+        'Copy data',
+      ),
+      h('span', { 'aria-hidden': 'true' }, '·'),
+      h(
+        'button',
+        { class: 'link-btn', type: 'button', onclick: () => downloadText(name(), json()) },
+        'Download',
+      ),
+    );
+  }
+
+  /** Opens a shared run if the page address carries one. */
+  private async openSharedFromUrl(): Promise<void> {
+    const code = shareCodeFromUrl(location.hash);
+    if (code === null) return;
+    // Take the code out of the address so a reload goes to the title.
+    history.replaceState(null, '', location.pathname + location.search);
+    try {
+      this.showShared(await decodeShareCode(code));
+    } catch (e) {
+      this.showSharedError(e instanceof ShareLinkError ? e.message : 'link could not be read');
+    }
+  }
+
+  private showShared(run: SharedRun): void {
+    window.clearTimeout(this.countdownTimer);
+    if (this.session.state.status === 'playing') this.session.pause();
+    this.setScreen('shared');
+    this.el.overlay.replaceChildren();
+    const { replay } = run;
+    const c = replay.config;
+    const playable = isPlayable(replay);
+    const result =
+      replay.status === 'won'
+        ? 'Cleared the board'
+        : replay.status === 'dead'
+          ? 'Crashed'
+          : 'Stopped';
+    const back = () => this.showShared(run);
+    this.menu(
+      h('h2', {}, 'SHARED RUN'),
+      h('p', { class: 'shared-title' }, this.runTitle(run).replace(/^Snacks /, '')),
+      h('p', { class: 'big-score' }, String(replay.score)),
+      h(
+        'p',
+        { class: 'stat-line dim' },
+        `${result} after ${replay.ticks} moves · ${c.width}x${c.height}`,
+      ),
+      playable
+        ? null
+        : h(
+            'p',
+            { class: 'notice' },
+            "This run was made with a different version of Snacks, so it can't be replayed here.",
+          ),
+      h(
+        'div',
+        { class: 'menu-buttons' },
+        playable
+          ? h(
+              'button',
+              { class: 'btn', type: 'button', onclick: () => this.watch(replay, { exit: back }) },
+              'Watch',
+            )
+          : null,
+        h(
+          'button',
+          {
+            class: playable ? 'btn secondary' : 'btn',
+            type: 'button',
+            onclick: () => this.startRun({ kind: 'classic', preset: c.preset, seed: c.seed }),
+          },
+          'Play this seed',
+        ),
+        h(
+          'button',
+          { class: 'btn secondary', type: 'button', onclick: () => this.showTitle() },
+          'Menu',
+        ),
+      ),
+      this.dataLinks(run),
+    );
+  }
+
+  private showSharedError(reason: string): void {
+    window.clearTimeout(this.countdownTimer);
+    if (this.session.state.status === 'playing') this.session.pause();
+    this.setScreen('shared');
+    this.menu(
+      h('h2', {}, 'SHARED RUN'),
+      h('p', { class: 'notice' }, `This link can't be opened: ${reason}.`),
+      h('button', { class: 'btn', type: 'button', onclick: () => this.showTitle() }, 'Menu'),
+    );
   }
 }
 
