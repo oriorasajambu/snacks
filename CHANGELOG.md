@@ -4,6 +4,10 @@ All notable changes to Snacks are recorded here. Versions follow [Semantic Versi
 
 ## Unreleased
 
+### Added
+
+- Release workflow: merging a new version to `main` tags it and publishes a GitHub Release with notes from this changelog and the built game as a zip.
+
 ## 1.0.0 - 2026-12-23
 
 First release. Daily #1 is the board of 2026-12-23 (UTC), the day that was live at release (Dec 24 in Jakarta, until 7 AM).

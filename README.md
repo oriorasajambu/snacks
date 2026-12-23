@@ -33,3 +33,11 @@ npm run build    # production build to dist/
 ```
 
 Pushes to `main` deploy to GitHub Pages through GitHub Actions.
+
+## Releasing
+
+1. Bump `version` in `package.json` (semantic versioning).
+2. Add a `## <version> - <date>` section to `CHANGELOG.md`.
+3. Merge to `main`.
+
+The Release workflow then checks the build, tags `v<version>`, and publishes a GitHub Release with the changelog section as notes and the built game as a zip. A version that is already tagged is skipped, so other merges to `main` do nothing. It can also be run by hand from the Actions tab.
