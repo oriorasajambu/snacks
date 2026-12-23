@@ -1,3 +1,4 @@
+import { Sfx } from '../audio/sfx';
 import type { Dir, GameEvent, GameState, PresetId } from '../engine';
 import { dailyFor, msUntilNextDay, shareText } from '../daily/daily';
 import { PRESETS, PRESET_ORDER } from '../game/presets';
@@ -5,6 +6,8 @@ import { createDpad } from '../input/dpad';
 import { bindKeyboard } from '../input/keyboard';
 import { bindSwipe } from '../input/swipe';
 import { BoardRenderer } from '../render/renderer';
+import { drawLogoSnake } from '../render/sprites';
+import { isPlayable } from '../replay';
 import type { Replay } from '../replay';
 import { Store } from '../storage/store';
 import type { ControlStyle } from '../storage/store';
@@ -14,13 +17,22 @@ import { formatCountdown } from '../ui/format';
 import { shareOrCopy } from '../ui/share';
 import { configFor } from './modes';
 import type { Mode } from './modes';
-import { GameSession } from './session';
+import { GameSession, lastSecondsTick } from './session';
 
 /** Which screen is up. Menus cover the whole app; in-game states sit on the board. */
-type Screen = 'title' | 'picker' | 'settings' | 'best' | 'game';
+type Screen = 'title' | 'picker' | 'settings' | 'best' | 'game' | 'replay';
 type GameView = 'ready' | 'playing' | 'paused' | 'countdown' | 'over';
 
 const COUNTDOWN_STEP_MS = 600;
+const CLIP_MS = 3000;
+const SPEEDS = [1, 2, 4] as const;
+
+interface OverInfo {
+  state: GameState;
+  newBest: boolean;
+  previousBest: number;
+  replay: Replay;
+}
 
 /**
  * The app shell: layout, HUD, screens and input wiring around one
@@ -28,6 +40,9 @@ const COUNTDOWN_STEP_MS = 600;
  */
 export class App {
   private readonly store = Store.browser();
+  private readonly sfx = new Sfx();
+  private lastOver: OverInfo | null = null;
+  private replayExit: () => void = () => this.showTitle();
   private readonly renderer: BoardRenderer;
   private session!: GameSession;
   private mode: Mode = { kind: 'classic', preset: 'normal' };
@@ -90,6 +105,29 @@ export class App {
     this.renderer.setBoard(20, 20);
     this.applySettings();
 
+    // Audio may only start after a user gesture.
+    window.addEventListener(
+      'pointerdown',
+      () => {
+        root.classList.remove('kbd');
+        this.sfx.unlock();
+      },
+      { capture: true },
+    );
+    window.addEventListener(
+      'keydown',
+      () => {
+        root.classList.add('kbd');
+        this.sfx.unlock();
+      },
+      { capture: true },
+    );
+    root.addEventListener('click', (e) => {
+      if ((e.target as Element | null)?.closest('.btn, .preset-card, .segmented button')) {
+        this.sfx.play('click');
+      }
+    });
+
     bindKeyboard(window, {
       onDir: (d) => this.onDir(d),
       onPause: () => this.pauseOrResume(),
@@ -108,7 +146,12 @@ export class App {
     window.addEventListener('resize', () => this.layout());
     const autoPause = () => this.autoPause();
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) autoPause();
+      if (document.hidden) {
+        autoPause();
+        this.sfx.suspend();
+      } else {
+        this.sfx.unlock();
+      }
     });
     window.addEventListener('blur', autoPause);
     window.addEventListener('pagehide', autoPause);
@@ -140,7 +183,9 @@ export class App {
     this.el.root.dataset.dpadSide = s.dpadSide;
     this.el.root.classList.toggle('reduced-motion', this.reducedMotion);
     this.renderer.effects.reducedMotion = this.reducedMotion;
+    this.sfx.muted = s.muted;
     const theme = getTheme(s.theme);
+    this.sfx.setTheme(theme.sounds);
     const css = document.documentElement.style;
     css.setProperty('--page', theme.colors.page);
     css.setProperty('--panel', theme.colors.panel);
@@ -221,7 +266,15 @@ export class App {
 
   private onEvents(events: readonly GameEvent[], state: GameState): void {
     for (const e of events) {
+      if (e.type === 'turned') this.sfx.play('turn');
+      else if (e.type === 'died') this.sfx.play('crash');
+      else if (e.type === 'won') this.sfx.play('win');
+      else if (e.type === 'ate') this.sfx.play('eat', { score: state.score });
       if (e.type !== 'ate') continue;
+      if (this.screen === 'replay') {
+        this.el.score.textContent = String(state.score);
+        continue;
+      }
       this.el.score.textContent = String(state.score);
       bump(this.el.score);
       const best = this.currentBest();
@@ -236,6 +289,10 @@ export class App {
   }
 
   private onOver(state: GameState, replay: Replay): void {
+    if (this.screen === 'replay') {
+      this.replayEnded();
+      return;
+    }
     const previousBest = this.currentBest();
     const newBest =
       this.mode.kind === 'daily'
@@ -243,15 +300,22 @@ export class App {
         : this.store.recordRun(replay, new Date());
     this.el.best.classList.remove('beaten');
     this.el.best.textContent = String(this.currentBest());
-    this.setGameView('over', { state, newBest, previousBest });
+    this.lastOver = { state, newBest, previousBest, replay };
+    if (newBest) window.setTimeout(() => this.sfx.play('newBest'), 250);
+    this.setGameView('over', this.lastOver);
   }
 
   // ---------- pause ----------
 
   private pauseOrResume(): void {
+    if (this.screen === 'replay') {
+      this.toggleReplayPause();
+      return;
+    }
     if (this.screen !== 'game') return;
     if (this.gameView === 'playing') {
       this.session.pause();
+      this.sfx.play('pause');
       this.setGameView('paused');
     } else if (this.gameView === 'paused') {
       this.beginCountdown();
@@ -259,6 +323,11 @@ export class App {
   }
 
   private autoPause(): void {
+    if (this.screen === 'replay') {
+      this.session.pause();
+      this.renderReplayBar();
+      return;
+    }
     if (this.screen !== 'game') return;
     if (this.gameView === 'playing' && this.session.isRunning) {
       this.session.pause();
@@ -275,10 +344,12 @@ export class App {
     const step = () => {
       if (this.gameView !== 'countdown') return;
       if (n === 0) {
+        this.sfx.play('go');
         this.setGameView('playing');
         this.session.resume();
         return;
       }
+      this.sfx.play('count');
       this.el.overlay.replaceChildren(h('div', { class: 'countdown' }, String(n)));
       n--;
       this.countdownTimer = window.setTimeout(step, COUNTDOWN_STEP_MS);
@@ -287,6 +358,10 @@ export class App {
   }
 
   private back(): void {
+    if (this.screen === 'replay') {
+      this.replayExit();
+      return;
+    }
     if (this.screen === 'game') {
       if (this.gameView === 'playing') this.pauseOrResume();
       else if (this.gameView !== 'countdown') this.showTitle();
@@ -300,7 +375,7 @@ export class App {
   private setScreen(screen: Screen): void {
     this.screen = screen;
     this.el.root.dataset.screen = screen;
-    if (screen === 'game') this.el.menu.replaceChildren();
+    if (screen === 'game' || screen === 'replay') this.el.menu.replaceChildren();
   }
 
   private menu(...children: (Node | string | null | false)[]): HTMLElement {
@@ -332,7 +407,7 @@ export class App {
       h(
         'h1',
         { class: 'logo', 'aria-label': 'Snacks' },
-        h('span', { class: 'logo-snake', 'aria-hidden': 'true' }),
+        this.logoSnake(),
         h('span', { class: 'logo-text', 'aria-hidden': 'true' }, 'SNACKS'),
       ),
       h('p', { class: 'tagline' }, 'A tiny snake with a big appetite'),
@@ -363,6 +438,13 @@ export class App {
       ),
       h('p', { class: 'footer' }, `v${__APP_VERSION__}`),
     );
+  }
+
+  private logoSnake(): HTMLElement {
+    const c = drawLogoSnake(getTheme(this.store.settings.theme));
+    c.className = 'logo-snake';
+    c.setAttribute('aria-hidden', 'true');
+    return c;
   }
 
   private showPicker(): void {
@@ -472,12 +554,27 @@ export class App {
 
   private showBest(): void {
     this.setScreen('best');
+    const back = () => this.showBest();
+    const watchBtn = (replay: Replay | null) =>
+      replay
+        ? h(
+            'button',
+            {
+              class: 'chip',
+              type: 'button',
+              'aria-label': 'Watch replay',
+              onclick: () => this.watch(replay, { exit: back }),
+            },
+            '▶',
+          )
+        : h('span', { class: 'chip-space', 'aria-hidden': 'true' });
     const presetRows = PRESET_ORDER.map((id) =>
       h(
         'li',
         {},
         h('span', {}, PRESETS[id].label),
         h('span', { class: 'num' }, String(this.store.best(id, 20, 20))),
+        watchBtn(this.store.bestReplay(id, 20, 20)),
       ),
     );
     const history = this.store.dailyHistory();
@@ -489,6 +586,7 @@ export class App {
             h('span', {}, `#${dayNumber}`),
             h('span', { class: 'dim small' }, `first ${entry.first} · ${tries(entry.attempts)}`),
             h('span', { class: 'num' }, String(entry.best)),
+            watchBtn(this.store.dailyReplay(dayNumber)),
           ),
         )
       : [h('li', { class: 'dim small empty' }, 'No dailies played yet')];
@@ -506,10 +604,7 @@ export class App {
     );
   }
 
-  private setGameView(
-    view: GameView,
-    over?: { state: GameState; newBest: boolean; previousBest: number },
-  ): void {
+  private setGameView(view: GameView, over?: OverInfo): void {
     this.gameView = view;
     this.el.root.dataset.game = view;
     this.el.pause.disabled = view !== 'playing' && view !== 'paused';
@@ -560,12 +655,12 @@ export class App {
       o.append(panel);
       (panel.querySelector('button') as HTMLButtonElement).focus({ preventScroll: true });
     } else if (view === 'over' && over) {
-      o.append(this.gameOverPanel(over.state, over.newBest, over.previousBest));
+      o.append(this.gameOverPanel(over));
       (o.querySelector('.btn') as HTMLButtonElement | null)?.focus({ preventScroll: true });
     }
   }
 
-  private gameOverPanel(state: GameState, newBest: boolean, previousBest: number): HTMLElement {
+  private gameOverPanel({ state, newBest, previousBest, replay }: OverInfo): HTMLElement {
     const won = state.status === 'won';
     const daily = this.mode.kind === 'daily' ? this.mode.daily : null;
     const entry = daily ? this.store.daily(daily.number) : null;
@@ -604,6 +699,31 @@ export class App {
         ),
       );
     }
+    const backToOver = () => this.returnToOver();
+    buttons.push(
+      h(
+        'div',
+        { class: 'btn-row' },
+        h(
+          'button',
+          {
+            class: 'btn secondary',
+            type: 'button',
+            onclick: () => this.watch(replay, { clip: true, exit: backToOver }),
+          },
+          'Last 3s',
+        ),
+        h(
+          'button',
+          {
+            class: 'btn secondary',
+            type: 'button',
+            onclick: () => this.watch(replay, { exit: backToOver }),
+          },
+          'Replay',
+        ),
+      ),
+    );
     buttons.push(
       h(
         'button',
@@ -620,6 +740,124 @@ export class App {
       ...lines,
       h('div', { class: 'panel-buttons' }, ...buttons),
     );
+  }
+
+  // ---------- replays ----------
+
+  /** Watches a replay on the board. `clip` plays only the last few seconds. */
+  private watch(replay: Replay, opts: { clip?: boolean; exit: () => void }): void {
+    if (!isPlayable(replay)) {
+      this.toast('This replay is from an older version');
+      return;
+    }
+    window.clearTimeout(this.countdownTimer);
+    this.replayExit = opts.exit;
+    const fromTick = opts.clip ? lastSecondsTick(replay, CLIP_MS) : 0;
+    this.renderer.effects.clear();
+    this.renderer.setBoard(replay.config.width, replay.config.height);
+    this.session = new GameSession(
+      replay.config,
+      this.renderer,
+      {
+        onEvents: (events, state) => this.onEvents(events, state),
+        onOver: (state, r) => this.onOver(state, r),
+      },
+      { reducedMotion: this.reducedMotion, replay: { replay, fromTick, speed: 1 } },
+    );
+    this.setScreen('replay');
+    this.el.root.dataset.game = 'replay';
+    this.el.pause.disabled = false;
+    this.el.score.textContent = String(this.session.state.score);
+    this.el.best.textContent = String(replay.score);
+    this.el.modeLabel.textContent = opts.clip ? 'LAST 3S' : 'REPLAY';
+    this.layout();
+    this.renderReplayBar();
+  }
+
+  private renderReplayBar(): void {
+    const s = this.session;
+    const speedBtn = h(
+      'button',
+      {
+        class: 'chip',
+        type: 'button',
+        'aria-label': 'Playback speed',
+        onclick: () => {
+          const i = SPEEDS.indexOf(s.speed as (typeof SPEEDS)[number]);
+          s.speed = SPEEDS[(i + 1) % SPEEDS.length] ?? 1;
+          speedBtn.textContent = `${s.speed}x`;
+        },
+      },
+      `${s.speed}x`,
+    );
+    this.el.overlay.replaceChildren(
+      h(
+        'div',
+        { class: 'replay-bar' },
+        h('span', { class: 'rec' }, s.isPaused ? 'PAUSED' : '● REPLAY'),
+        h(
+          'button',
+          { class: 'chip', type: 'button', onclick: () => this.toggleReplayPause() },
+          s.isPaused ? 'Play' : 'Pause',
+        ),
+        speedBtn,
+        h('button', { class: 'chip', type: 'button', onclick: () => this.replayExit() }, 'Exit'),
+      ),
+    );
+  }
+
+  private toggleReplayPause(): void {
+    if (this.session.state.status !== 'playing') return;
+    if (this.session.isPaused) this.session.resume();
+    else this.session.pause();
+    this.renderReplayBar();
+  }
+
+  private replayEnded(): void {
+    const panel = h(
+      'div',
+      { class: 'panel pop' },
+      h('h2', {}, 'END OF REPLAY'),
+      h('p', { class: 'big-score' }, String(this.session.state.score)),
+      h('button', { class: 'btn', type: 'button', onclick: () => this.replayExit() }, 'Back'),
+    );
+    this.el.overlay.replaceChildren(panel);
+    (panel.querySelector('button') as HTMLButtonElement).focus({ preventScroll: true });
+  }
+
+  /** Back to the game-over screen of the run that was just watched. */
+  private returnToOver(): void {
+    const over = this.lastOver;
+    if (!over) {
+      this.showTitle();
+      return;
+    }
+    // Show the run's final board behind the panel again.
+    this.renderer.effects.clear();
+    this.renderer.setBoard(over.replay.config.width, over.replay.config.height);
+    this.session = new GameSession(
+      over.replay.config,
+      this.renderer,
+      {},
+      {
+        reducedMotion: true,
+        replay: { replay: over.replay, fromTick: over.replay.ticks },
+      },
+    );
+    this.newSessionHud();
+    this.el.score.textContent = String(over.state.score);
+    this.setScreen('game');
+    this.setGameView('over', over);
+    this.layout();
+  }
+
+  private newSessionHud(): void {
+    this.el.best.textContent = String(this.currentBest());
+    this.el.best.classList.remove('beaten');
+    this.el.modeLabel.textContent =
+      this.mode.kind === 'daily'
+        ? `DAILY #${this.mode.daily.number}`
+        : PRESETS[this.mode.preset].label.toUpperCase();
   }
 
   private async share(score: number): Promise<void> {

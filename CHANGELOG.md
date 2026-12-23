@@ -23,3 +23,6 @@ All notable changes to Snacks are recorded here. Versions follow [Semantic Versi
 - Local save data (`snacks:v1`): settings, best score per preset and board size with its replay, daily results. Versioned with migrations, guarded so private browsing or a full quota never breaks the game, and old dailies trimmed after 30 days.
 - Daily challenge: one board per UTC day for everyone, always Normal at 20x20, unlimited tries with the best counting and the first try shown, a countdown to the next one, and a share line (`Snacks Daily #12 · 47`) through the share sheet on phones or the clipboard elsewhere.
 - Settings: sound on or off, reduced motion (follows the device by default), controls (swipe, D-pad or both), D-pad side, and theme.
+- Sound effects made with Web Audio (no audio files): eat, turn, crash, new best, board cleared, countdown, pause and menu clicks. Audio starts on the first tap or key and pauses while the page is hidden.
+- Replays: watch the last 3 seconds or the whole run from game over, and best runs from the Best runs screen, with pause and 1x, 2x or 4x speed. Old-version replays are refused with a message.
+- The snake opens its mouth when food is right ahead and blinks now and then; the title picture is drawn from the theme's sprites.

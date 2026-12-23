@@ -435,7 +435,7 @@ button {
   opacity: 1;
 }
 
-.app:not([data-screen='game']) .hud > * {
+.app:not([data-screen='game']):not([data-screen='replay']) .hud > * {
   visibility: hidden;
 }
 
@@ -450,12 +450,12 @@ button {
   z-index: 10;
 }
 
-.app:not([data-screen='game']) .menu-layer {
+.app:not([data-screen='game']):not([data-screen='replay']) .menu-layer {
   pointer-events: auto;
   background: rgb(8 11 19 / 82%);
 }
 
-.app:not([data-screen='game']) .stage {
+.app:not([data-screen='game']):not([data-screen='replay']) .stage {
   filter: saturate(0.6) brightness(0.7);
 }
 
@@ -521,33 +521,11 @@ button {
   }
 }
 
-/* A small pixel snake chasing an apple, drawn with box-shadows. */
 .logo-snake {
-  width: 4px;
-  height: 4px;
-  margin: 6px 0 14px -40px;
-  background: transparent;
-  box-shadow:
-    0 0 0 0 #3ec46d,
-    4px 0 #3ec46d,
-    8px 0 #3ec46d,
-    12px 0 #3ec46d,
-    16px 0 #3ec46d,
-    20px 0 #3ec46d,
-    24px 0 #3ec46d,
-    28px 0 #3ec46d,
-    32px 0 #3ec46d,
-    36px 0 #3ec46d,
-    28px -4px #3ec46d,
-    32px -4px #3ec46d,
-    36px -4px #3ec46d,
-    32px -4px #ffffff,
-    56px 0 #e8364f,
-    60px 0 #e8364f,
-    56px -4px #e8364f,
-    60px -4px #e8364f,
-    60px -8px #55a630;
-  transform: scale(2);
+  width: 256px;
+  height: 32px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
 }
 
 .tagline {
@@ -826,4 +804,76 @@ button {
 .reduced-motion *::after {
   animation-duration: 1ms !important;
   animation-iteration-count: 1 !important;
+}
+
+/* ---------- replays ---------- */
+
+.btn-row {
+  display: flex;
+  gap: 8px;
+}
+
+.btn-row .btn {
+  flex: 1;
+  font-size: 10px;
+  padding: 12px 6px;
+}
+
+.chip {
+  min-width: 44px;
+  min-height: 36px;
+  padding: 8px 10px;
+  font-size: 9px;
+  background: #1f2740;
+  border: 0;
+  cursor: pointer;
+  box-shadow:
+    inset 0 0 0 2px #2f3a5c,
+    inset 0 -4px 0 #121829;
+}
+
+.chip:active {
+  transform: translateY(2px);
+}
+
+.chip:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.chip-space {
+  display: inline-block;
+  width: 44px;
+}
+
+.score-list li .chip {
+  margin-left: 4px;
+  min-height: 28px;
+  padding: 4px 8px;
+}
+
+.replay-bar {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  background: rgb(13 17 28 / 86%);
+  box-shadow: 0 0 0 2px #2a3350;
+}
+
+.replay-bar .rec {
+  flex: 1;
+  font-size: 8px;
+  color: var(--danger);
+  padding-left: 6px;
+  animation: blink 1.2s steps(2) infinite;
+}
+
+/* Focus rings only for keyboard players. */
+.app:not(.kbd) :focus-visible {
+  outline: none !important;
 }

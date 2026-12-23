@@ -5,7 +5,7 @@ import { DirectionQueue } from '../input/directionQueue';
 import { FixedLoop } from '../loop/fixedLoop';
 import type { BoardRenderer } from '../render/renderer';
 import { CELL } from '../render/renderer';
-import { Recorder } from '../replay';
+import { Recorder, ReplayPlayer } from '../replay';
 import type { Replay } from '../replay';
 import { mix32 } from '../rng';
 
@@ -21,13 +21,40 @@ export interface SessionHooks {
   onOver?(state: GameState, replay: Replay): void;
 }
 
+export interface ReplayOptions {
+  readonly replay: Replay;
+  /** Tick to start watching from (the engine runs silently up to it). */
+  readonly fromTick?: number;
+  /** Playback speed multiplier. */
+  readonly speed?: number;
+}
+
+/** Where states come from: the player's inputs, or a recorded replay. */
+interface Source {
+  readonly state: GameState;
+  step(input: Dir | null): { state: GameState; events: readonly GameEvent[] } | null;
+  toReplay(): Replay;
+}
+
+function replaySource(opts: ReplayOptions): Source {
+  const player = new ReplayPlayer(opts.replay);
+  if (opts.fromTick && opts.fromTick > 0) player.seek(opts.fromTick);
+  return {
+    get state() {
+      return player.current;
+    },
+    step: () => player.next(),
+    toReplay: () => opts.replay,
+  };
+}
+
 /**
- * One run: the engine (through a Recorder), the input queue, the fixed-tick
- * loop and what the renderer needs to animate. The app calls `frame` from
- * requestAnimationFrame.
+ * One run on the board: the engine (through a Recorder, or a ReplayPlayer
+ * when watching), the input queue, the fixed-tick loop, and what the renderer
+ * needs to animate. The app calls `frame` from requestAnimationFrame.
  */
 export class GameSession {
-  readonly recorder: Recorder;
+  private readonly source: Source;
   private readonly queue = new DirectionQueue();
   private readonly loop: FixedLoop;
   private prev: GameState;
@@ -39,28 +66,37 @@ export class GameSession {
   private overSent = false;
   private paused = false;
   private readonly crashMs: number;
+  readonly watching: boolean;
+  speed: number;
 
   constructor(
     readonly config: GameConfig,
     private readonly renderer: BoardRenderer,
     private readonly hooks: SessionHooks = {},
-    options: { reducedMotion?: boolean } = {},
+    options: { reducedMotion?: boolean; replay?: ReplayOptions } = {},
   ) {
-    this.recorder = new Recorder(config);
-    this.prev = this.recorder.state;
+    this.watching = options.replay !== undefined;
+    this.speed = options.replay?.speed ?? 1;
+    this.source = options.replay ? replaySource(options.replay) : new Recorder(config);
+    this.prev = this.source.state;
     this.crashMs = options.reducedMotion ? CRASH_MS_REDUCED : CRASH_MS;
     this.pickFoodLook();
     this.loop = new FixedLoop({
-      tickMs: () => tickMs(config.preset, this.recorder.state.score),
+      tickMs: () => tickMs(config.preset, this.source.state.score) / this.speed,
       tick: () => this.tick(),
       render: (alpha) => {
         this.alpha = alpha;
       },
     });
+    if (this.watching) {
+      // A replay that has not started yet needs its first input applied now.
+      if (this.source.state.status === 'ready') this.tick();
+      this.loop.start();
+    }
   }
 
   get state(): GameState {
-    return this.recorder.state;
+    return this.source.state;
   }
 
   get isPaused(): boolean {
@@ -71,16 +107,15 @@ export class GameSession {
     return this.state.status === 'playing' && !this.paused;
   }
 
-  /** A direction from any input source. */
+  /** A direction from any input source. Ignored while watching. */
   input(dir: Dir): void {
     const s = this.state;
-    if (this.paused || isOver(s)) return;
+    if (this.watching || this.paused || isOver(s)) return;
     if (s.status === 'ready') {
       // The first input starts the run at once, so the first move feels instant.
-      const before = s;
-      const result = this.recorder.step(dir);
-      if (result.state === before) return;
-      this.afterStep(before, result.events);
+      const result = this.source.step(dir);
+      if (!result || result.state === s) return;
+      this.afterStep(s, result.events);
       this.loop.start();
       return;
     }
@@ -131,7 +166,12 @@ export class GameSession {
 
   private tick(): boolean {
     const before = this.state;
-    const result = this.recorder.step(this.queue.take());
+    const result = this.source.step(this.watching ? null : this.queue.take());
+    if (!result) {
+      // The replay ran out of ticks without a death (it was cut short).
+      this.sendOver();
+      return false;
+    }
     this.afterStep(before, result.events);
     return !isOver(result.state);
   }
@@ -152,7 +192,8 @@ export class GameSession {
         fx.shake(3, 350);
         fx.flash(180);
       } else if (e.type === 'won') {
-        fx.burst(this.renderer.metrics.boardW / 2, this.renderer.metrics.boardH / 2, 80, 4, 90);
+        const m = this.renderer.metrics;
+        fx.burst(m.boardW / 2, m.boardH / 2, 80, 4, 90);
       }
     }
     this.hooks.onEvents?.(events, s);
@@ -168,6 +209,20 @@ export class GameSession {
   private sendOver(): void {
     if (this.overSent) return;
     this.overSent = true;
-    this.hooks.onOver?.(this.state, this.recorder.toReplay());
+    this.hooks.onOver?.(this.state, this.source.toReplay());
   }
+}
+
+/** The tick to start from so a replay's last `ms` milliseconds play at normal speed. */
+export function lastSecondsTick(replay: Replay, ms: number): number {
+  const player = new ReplayPlayer(replay);
+  const scores: number[] = [];
+  while (player.next()) scores.push(player.current.score);
+  let remaining = ms;
+  let t = scores.length;
+  while (t > 0 && remaining > 0) {
+    t--;
+    remaining -= tickMs(replay.config.preset, scores[t] ?? 0);
+  }
+  return t;
 }
