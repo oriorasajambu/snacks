@@ -27,5 +27,8 @@
     "typescript-eslint": "^8.77.0",
     "vite": "^8.4.5",
     "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@fontsource/press-start-2p": "^5.3.1"
   }
 }

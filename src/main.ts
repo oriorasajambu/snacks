@@ -1,6 +1,6 @@
+import '@fontsource/press-start-2p/latin-400.css';
 import './style.css';
+import { App } from './app/app';
 
-const app = document.querySelector<HTMLDivElement>('#app');
-if (app) {
-  app.innerHTML = `<main class="splash"><h1>SNACKS</h1><p>Warming up the grid…</p></main>`;
-}
+const mount = document.querySelector<HTMLElement>('#app');
+if (mount) new App(mount);
