@@ -1,0 +1,78 @@
+name: Release
+
+# Tags and publishes a GitHub Release whenever main carries a version (from
+# package.json) that has no tag yet. To release: bump "version" in
+# package.json, add a "## <version>" section to CHANGELOG.md, and merge to
+# main. Runs again harmlessly on every push: an existing tag is left alone.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Read the version
+        id: version
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if ! echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+            echo "package.json version '$version' is not a semantic version" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "v$version is already tagged; nothing to release."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@v5
+        if: steps.version.outputs.exists == 'false'
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Check the build before releasing
+        if: steps.version.outputs.exists == 'false'
+        run: |
+          npm ci
+          npm run lint
+          npm test
+          npm run build
+
+      - name: Write release notes from the changelog
+        if: steps.version.outputs.exists == 'false'
+        run: node scripts/release-notes.mjs "${{ steps.version.outputs.version }}" > release-notes.md
+
+      - name: Package the built game
+        if: steps.version.outputs.exists == 'false'
+        run: |
+          cd dist
+          zip -qr "../snacks-${{ steps.version.outputs.tag }}.zip" .
+
+      - name: Tag and publish the release
+        if: steps.version.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.version.outputs.tag }}" \
+            "snacks-${{ steps.version.outputs.tag }}.zip" \
+            --target "$GITHUB_SHA" \
+            --title "Snacks ${{ steps.version.outputs.version }}" \
+            --notes-file release-notes.md
