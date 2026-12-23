@@ -1,5 +1,5 @@
 import type { PixelSprite, ThemeManifest } from '../themes/types';
-import { SPRITE_SIZE } from '../themes/types';
+import { HEAD_SIZE, SPRITE_SIZE } from '../themes/types';
 
 export type Canvas2D = HTMLCanvasElement;
 
@@ -27,12 +27,12 @@ export function rotateSprite(sprite: PixelSprite, quarterTurns: number): string[
   return rows.map((r) => r.join(''));
 }
 
-/** Draws a pixel sprite into a fresh 8x8 canvas. */
+/** Draws a pixel sprite into a fresh canvas of its own size. */
 export function bakeSprite(
   sprite: PixelSprite,
   palette: Readonly<Record<string, string>>,
 ): Canvas2D {
-  const c = makeCanvas(SPRITE_SIZE, SPRITE_SIZE);
+  const c = makeCanvas(sprite[0]?.length ?? SPRITE_SIZE, sprite.length);
   const ctx = c.getContext('2d') as CanvasRenderingContext2D;
   sprite.forEach((row, y) => {
     for (let x = 0; x < row.length; x++) {
@@ -79,21 +79,23 @@ export function buildAtlas(theme: ThemeManifest): SpriteAtlas {
  */
 export function drawLogoSnake(theme: ThemeManifest): Canvas2D {
   const atlas = buildAtlas(theme);
-  const c = makeCanvas(SPRITE_SIZE * 8, SPRITE_SIZE);
+  // 8 cells wide, one head (12 px) tall; the cell row sits 2 px down.
+  const c = makeCanvas(SPRITE_SIZE * 8, HEAD_SIZE);
   const ctx = c.getContext('2d') as CanvasRenderingContext2D;
   const col = theme.colors;
+  const y = (HEAD_SIZE - SPRITE_SIZE) / 2;
   // Body: four cells with the same tube shading as the game.
   ctx.fillStyle = col.snakeOutline;
-  ctx.fillRect(2, 1, 32, 6);
+  ctx.fillRect(1, y + 1, 33, 6);
   ctx.fillStyle = col.snakeBody;
-  ctx.fillRect(2, 1, 32, 5);
+  ctx.fillRect(1, y + 1, 33, 5);
   ctx.fillStyle = col.snakeHighlight;
-  ctx.fillRect(3, 2, 30, 1);
+  ctx.fillRect(2, y + 2, 31, 1);
   ctx.fillStyle = col.snakeOutline;
-  for (let x = 11; x < 32; x += 8) ctx.fillRect(x, 3, 2, 2);
+  for (let x = 10; x < 32; x += 8) ctx.fillRect(x, y + 3, 2, 2);
   const head = atlas.headOpen[1];
-  if (head) ctx.drawImage(head, 32, 0);
+  if (head) ctx.drawImage(head, 30, 0);
   const food = atlas.food[0];
-  if (food) ctx.drawImage(food, 52, 0);
+  if (food) ctx.drawImage(food, 50, y);
   return c;
 }

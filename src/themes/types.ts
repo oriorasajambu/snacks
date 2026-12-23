@@ -13,6 +13,12 @@ export type PixelSprite = readonly string[];
 
 export const SPRITE_SIZE = 8;
 
+/**
+ * Head sprites are bigger than a cell: 12x12 with the cell in the middle 8x8,
+ * so big eyes and open jaws can reach 2 px past the cell on every side.
+ */
+export const HEAD_SIZE = 12;
+
 export interface ThemeColors {
   /** Page background behind everything. */
   readonly page: string;
@@ -48,7 +54,7 @@ export interface ThemeManifest {
   readonly palette: Readonly<Record<string, string>>;
   readonly colors: ThemeColors;
   readonly sprites: {
-    /** Head facing up; the renderer rotates it for the other directions. */
+    /** Head facing up, HEAD_SIZE square; the renderer rotates it for the other directions. */
     readonly head: PixelSprite;
     /** Head facing up after a crash. */
     readonly headDead: PixelSprite;
