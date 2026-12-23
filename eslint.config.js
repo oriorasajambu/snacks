@@ -36,4 +36,21 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    // Agents must give the same moves every run: no clocks either. Timing is the runner's job.
+    files: ['src/ai/**/*.ts'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        'window',
+        'document',
+        'setTimeout',
+        'setInterval',
+        'requestAnimationFrame',
+        'performance',
+        'localStorage',
+        { name: 'Date', message: 'Agents must not read the clock; the runner times them.' },
+      ],
+    },
+  },
 );
