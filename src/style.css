@@ -1,0 +1,21 @@
+:root {
+  color-scheme: dark;
+  background: #10141f;
+  color: #e8f1d8;
+  font-family: system-ui, sans-serif;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+}
+.splash {
+  display: grid;
+  place-content: center;
+  height: 100%;
+  text-align: center;
+}
+.splash h1 {
+  letter-spacing: 0.3em;
+  color: #9be564;
+}
