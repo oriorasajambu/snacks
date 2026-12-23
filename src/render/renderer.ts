@@ -1,0 +1,331 @@
+import type { Cell, Dir, GameState } from '../engine';
+import type { ThemeManifest } from '../themes/types';
+import { Effects } from './effects';
+import { buildAtlas, makeCanvas } from './sprites';
+import type { SpriteAtlas } from './sprites';
+
+/** Board pixels per cell in sprite mode. */
+export const CELL = 8;
+
+export interface RenderFrame {
+  /** State before the last tick; equal to `cur` when nothing moved. */
+  readonly prev: GameState;
+  readonly cur: GameState;
+  /** 0..1 progress from `prev` to `cur`. */
+  readonly alpha: number;
+  /** Milliseconds since the page loaded; drives idle animation. */
+  readonly time: number;
+  /** Food sprite index (cosmetic). */
+  readonly foodLook: number;
+  /** Milliseconds since the current food appeared. */
+  readonly foodAge: number;
+  /** 0..1 progress of the crash animation, or null. */
+  readonly crash: { readonly cell: Cell; readonly t: number } | null;
+}
+
+/**
+ * Draws the board. The board is drawn to an offscreen canvas at its native
+ * pixel size (8 px per cell, walls around it), then copied to the screen,
+ * scaled by a whole number with smoothing off, so every pixel stays crisp.
+ * Boards too big for 8 px cells on the screen fall back to small plain blocks.
+ */
+export class BoardRenderer {
+  private readonly ctx: CanvasRenderingContext2D;
+  private theme!: ThemeManifest;
+  private atlas!: SpriteAtlas;
+  private width = 20;
+  private height = 20;
+  /** Board pixels per cell: 8 with sprites, smaller in block mode. */
+  private cs = CELL;
+  private scale = 1;
+  private board = makeCanvas(1, 1);
+  private bctx = this.board.getContext('2d') as CanvasRenderingContext2D;
+  private floor = makeCanvas(1, 1);
+  /** Reused path buffer: x, y pairs in board pixels. */
+  private pts = new Int32Array(2 * (50 * 50 + 4));
+  readonly effects = new Effects();
+  private particleColors: readonly string[] = [];
+
+  constructor(private readonly canvas: HTMLCanvasElement) {
+    this.ctx = canvas.getContext('2d', { alpha: false }) as CanvasRenderingContext2D;
+  }
+
+  setTheme(theme: ThemeManifest): void {
+    this.theme = theme;
+    this.atlas = buildAtlas(theme);
+    this.particleColors = theme.particles;
+    this.rebuildFloor();
+  }
+
+  setBoard(width: number, height: number): void {
+    if (width === this.width && height === this.height && this.floor.width > 1) return;
+    this.width = width;
+    this.height = height;
+    this.rebuildFloor();
+  }
+
+  get spriteMode(): boolean {
+    return this.cs === CELL;
+  }
+
+  /** Board pixel size of a cell, and the screen scale. */
+  get metrics(): { cell: number; scale: number; boardW: number; boardH: number } {
+    return {
+      cell: this.cs,
+      scale: this.scale,
+      boardW: this.board.width,
+      boardH: this.board.height,
+    };
+  }
+
+  /**
+   * Fits the board into a box of the given CSS size. Picks the largest whole
+   * number of device pixels per board pixel that fits.
+   */
+  resize(cssW: number, cssH: number, dpr: number): void {
+    const devW = Math.floor(cssW * dpr);
+    const devH = Math.floor(cssH * dpr);
+    let cs = CELL;
+    let scale = 0;
+    for (const size of [CELL, 6, 4, 3, 2]) {
+      const bw = (this.width + 2) * size;
+      const bh = (this.height + 2) * size;
+      scale = Math.floor(Math.min(devW / bw, devH / bh));
+      cs = size;
+      if (scale >= 1) break;
+    }
+    scale = Math.max(1, scale);
+    const changed = cs !== this.cs;
+    this.cs = cs;
+    this.scale = scale;
+    if (changed || this.board.width !== (this.width + 2) * cs) this.rebuildFloor();
+    const w = this.board.width * scale;
+    const h = this.board.height * scale;
+    this.canvas.width = w;
+    this.canvas.height = h;
+    this.canvas.style.width = `${w / dpr}px`;
+    this.canvas.style.height = `${h / dpr}px`;
+    this.ctx.imageSmoothingEnabled = false;
+  }
+
+  private rebuildFloor(): void {
+    if (!this.theme) return;
+    const cs = this.cs;
+    const bw = (this.width + 2) * cs;
+    const bh = (this.height + 2) * cs;
+    this.board = makeCanvas(bw, bh);
+    this.bctx = this.board.getContext('2d') as CanvasRenderingContext2D;
+    this.bctx.imageSmoothingEnabled = false;
+    this.floor = makeCanvas(bw, bh);
+    const f = this.floor.getContext('2d') as CanvasRenderingContext2D;
+    f.imageSmoothingEnabled = false;
+    const c = this.theme.colors;
+    for (let y = 0; y < this.height + 2; y++) {
+      for (let x = 0; x < this.width + 2; x++) {
+        const wall = x === 0 || y === 0 || x === this.width + 1 || y === this.height + 1;
+        if (wall) {
+          if (cs === CELL) f.drawImage(this.atlas.wall, x * cs, y * cs);
+          else {
+            f.fillStyle = this.theme.palette.a ?? '#444';
+            f.fillRect(x * cs, y * cs, cs, cs);
+          }
+        } else {
+          f.fillStyle = (x + y) % 2 === 0 ? c.floorA : c.floorB;
+          f.fillRect(x * cs, y * cs, cs, cs);
+        }
+      }
+    }
+  }
+
+  draw(frame: RenderFrame, dtMs: number): void {
+    this.effects.update(dtMs);
+    const ctx = this.bctx;
+    ctx.drawImage(this.floor, 0, 0);
+    this.drawFood(frame);
+    this.drawSnake(frame);
+    this.effects.draw(ctx, this.particleColors);
+
+    const flash = this.effects.flashAlpha;
+    if (flash > 0) {
+      ctx.globalAlpha = flash * 0.55;
+      ctx.fillStyle = this.theme.colors.flash;
+      ctx.fillRect(0, 0, this.board.width, this.board.height);
+      ctx.globalAlpha = 1;
+    }
+
+    const s = this.scale;
+    this.ctx.fillStyle = this.theme.colors.page;
+    this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    this.ctx.drawImage(
+      this.board,
+      this.effects.shakeX * s,
+      this.effects.shakeY * s,
+      this.board.width * s,
+      this.board.height * s,
+    );
+  }
+
+  /** Board pixel position (top-left) of a grid cell. */
+  cellToBoard(cell: Cell): { x: number; y: number } {
+    return { x: (cell.x + 1) * this.cs, y: (cell.y + 1) * this.cs };
+  }
+
+  private drawFood(frame: RenderFrame): void {
+    const food = frame.cur.food;
+    if (!food) return;
+    const cs = this.cs;
+    const px = (food.x + 1) * cs;
+    const py = (food.y + 1) * cs;
+    const ctx = this.bctx;
+    if (cs === CELL) {
+      // Pop in: rises from 2 px below over the first 150 ms, then bobs 1 px.
+      const pop = frame.foodAge < 150 ? Math.round(2 * (1 - frame.foodAge / 150)) : 0;
+      const bob = frame.foodAge >= 150 && Math.floor(frame.time / 400) % 2 === 0 ? -1 : 0;
+      const sprite = this.atlas.food[frame.foodLook % this.atlas.food.length];
+      if (sprite) ctx.drawImage(sprite, px, py + pop + bob);
+    } else {
+      ctx.fillStyle = this.theme.palette.r ?? '#f44';
+      ctx.fillRect(px, py, cs, cs);
+      ctx.fillStyle = this.theme.palette.s ?? '#fff';
+      ctx.fillRect(px, py, Math.max(1, cs >> 2), Math.max(1, cs >> 2));
+    }
+  }
+
+  /**
+   * The snake is a path: the gliding head, the body cells (which do not move
+   * during a tick), and the gliding tail end. Each piece between two points is
+   * a filled bar, drawn in three passes (outline, body, highlight), so corners
+   * and growth look right with no per-segment sprites. The head sprite goes on
+   * top.
+   */
+  private drawSnake(frame: RenderFrame): void {
+    const { prev, cur } = frame;
+    const cs = this.cs;
+    const a = frame.alpha;
+    const snake = cur.snake;
+    const n = snake.length;
+    const pts = this.pts;
+    let k = 0;
+
+    const head = snake[0] as Cell;
+    const prevHead = prev.snake[0] ?? head;
+    let hx = lerp(prevHead.x, head.x, a);
+    let hy = lerp(prevHead.y, head.y, a);
+    if (frame.crash) {
+      // Push the head a little into what it hit, slowly.
+      const t = easeOut(frame.crash.t) * 0.45;
+      hx = lerp(head.x, frame.crash.cell.x, t);
+      hy = lerp(head.y, frame.crash.cell.y, t);
+    }
+    pts[k++] = Math.round((hx + 1) * cs);
+    pts[k++] = Math.round((hy + 1) * cs);
+    for (let i = 1; i < n; i++) {
+      const c = snake[i] as Cell;
+      pts[k++] = (c.x + 1) * cs;
+      pts[k++] = (c.y + 1) * cs;
+    }
+    const tail = snake[n - 1] as Cell;
+    const prevTail = prev.snake[prev.snake.length - 1] ?? tail;
+    const grew = prev.snake.length < n;
+    const tx = grew ? tail.x : lerp(prevTail.x, tail.x, a);
+    const ty = grew ? tail.y : lerp(prevTail.y, tail.y, a);
+    pts[k++] = Math.round((tx + 1) * cs);
+    pts[k++] = Math.round((ty + 1) * cs);
+    const count = k / 2;
+
+    const ctx = this.bctx;
+    const col = this.theme.colors;
+    const u = cs / CELL;
+    const px = (v: number) => Math.round(v * u);
+    const last = count - 2;
+    // The tube is 6 sprite pixels wide: a shade edge underneath, the body on
+    // top of it, and a highlight line. The last piece is the tail: thinner.
+    ctx.fillStyle = col.snakeOutline;
+    for (let i = 0; i <= last; i++) {
+      const tail = i === last;
+      bar(
+        ctx,
+        pts,
+        i,
+        i + 1,
+        cs,
+        px(tail ? 2 : 1),
+        px(tail ? 2 : 1),
+        Math.max(1, px(tail ? 4 : 6)),
+      );
+    }
+    ctx.fillStyle = col.snakeBody;
+    for (let i = 0; i <= last; i++) {
+      const tail = i === last;
+      bar(
+        ctx,
+        pts,
+        i,
+        i + 1,
+        cs,
+        px(tail ? 2 : 1),
+        px(tail ? 2 : 1),
+        Math.max(1, px(tail ? 3 : 5)),
+      );
+    }
+    if (cs >= 4) {
+      ctx.fillStyle = col.snakeHighlight;
+      for (let i = 0; i < last; i++) bar(ctx, pts, i, i + 1, cs, px(2), px(2), Math.max(1, px(1)));
+      // A belly mark on every other still cell gives the body a banded look.
+      ctx.fillStyle = col.snakeOutline;
+      for (let i = 2; i < count - 2; i += 2) {
+        const x = pts[i * 2] as number;
+        const y = pts[i * 2 + 1] as number;
+        ctx.fillRect(x + px(3), y + px(3), Math.max(1, px(2)), Math.max(1, px(2)));
+      }
+    }
+
+    // Head sprite on top.
+    const dir: Dir = cur.dir;
+    const dead = cur.status === 'dead';
+    const x0 = pts[0] as number;
+    const y0 = pts[1] as number;
+    if (cs === CELL) {
+      const sprite = (
+        dead && (!frame.crash || frame.crash.t > 0.5) ? this.atlas.headDead : this.atlas.head
+      )[dir];
+      if (sprite) ctx.drawImage(sprite, x0, y0);
+    } else {
+      ctx.fillStyle = col.snakeHighlight;
+      ctx.fillRect(x0 + px(1), y0 + px(1), cs - px(2), cs - px(2));
+    }
+  }
+}
+
+/**
+ * Fills the bar joining two path points (both cells and the space between).
+ * `along` trims both ends along the bar; `cross` and `thick` place it across.
+ */
+function bar(
+  ctx: CanvasRenderingContext2D,
+  pts: Int32Array,
+  i: number,
+  j: number,
+  cs: number,
+  along: number,
+  cross: number,
+  thick: number,
+): void {
+  const ax = pts[i * 2] as number;
+  const ay = pts[i * 2 + 1] as number;
+  const bx = pts[j * 2] as number;
+  const by = pts[j * 2 + 1] as number;
+  const x0 = Math.min(ax, bx);
+  const y0 = Math.min(ay, by);
+  const len = (ay === by ? Math.abs(bx - ax) : Math.abs(by - ay)) + cs - 2 * along;
+  if (ay === by) ctx.fillRect(x0 + along, y0 + cross, len, thick);
+  else ctx.fillRect(x0 + cross, y0 + along, thick, len);
+}
+
+function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
+}
+
+function easeOut(t: number): number {
+  return 1 - (1 - t) * (1 - t);
+}
