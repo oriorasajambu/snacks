@@ -15,7 +15,7 @@ All notable changes to Snacks are recorded here. Versions follow [Semantic Versi
 - Engine, replay and determinism tests, including saved golden replays.
 - Playable build: fixed-timestep loop with interpolation, crisp whole-number scaling, gliding snake drawn as a pixel tube, food sprites, wall tiles.
 - Controls: swipe (multi-turn without lifting), keyboard (arrows, WASD, Space or P, R or Enter) and an on-screen D-pad, all feeding a 3-deep direction queue.
-- Speed presets (Chill, Normal, Frenzy) with per-food speed-up.
+- Speed presets with per-food speed-up, in ticks per second: Chill 4.5 to 7, Normal 6 to 10, Frenzy 8.5 to 15. (Slowed after the first phone playtest, where Normal at 8 to 14 felt too fast.)
 - Theme packs (`src/themes`): palette and pixel sprites per theme, with a test that every theme has every sprite. Classic ships first.
 - Crash slow motion, shake and flash; particles when eating; pause and auto-pause when the tab is hidden.
 - Screens: title, speed picker with best per preset, settings, best runs, pause with Resume, Restart and Menu, and game over with a new-best badge.
