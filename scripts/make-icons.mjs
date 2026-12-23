@@ -17,44 +17,41 @@ function hex(c) {
   ];
 }
 
-/** A 16x16 pixel picture: the snake's head eyeing an apple, on the page colour. */
+const G = 22;
+
+/** A 22x22 pixel picture: the snake, jaws open, about to eat an apple. */
 function picture() {
-  const W = 16;
-  const px = Array.from({ length: W * W }, () => null);
+  const px = Array.from({ length: G * G }, () => null);
   const put = (sprite, ox, oy) => {
     sprite.forEach((row, y) =>
       [...row].forEach((ch, x) => {
-        if (ch !== '.') px[(oy + y) * W + ox + x] = classic.palette[ch];
+        if (ch !== '.') px[(oy + y) * G + ox + x] = classic.palette[ch];
       }),
     );
   };
-  // Body coming in from the bottom left, then the head facing right.
+  const rotateRight = (sprite) => {
+    const n = sprite.length;
+    return Array.from({ length: n }, (_, y) =>
+      Array.from({ length: n }, (_, x) => sprite[n - 1 - x][y]).join(''),
+    );
+  };
   const c = classic.colors;
+  // Body tube coming in from the left, in the cell row of the head (rows 8-13).
   for (let x = 0; x < 6; x++) {
-    for (let y = 9; y < 15; y++)
-      px[y * W + x] = y === 14 ? c.snakeOutline : y === 10 ? c.snakeHighlight : c.snakeBody;
-  }
-  for (let y = 9; y < 15; y++) {
-    for (let x = 1; x < 7; x++) {
-      if (y >= 9) px[y * W + x] = px[y * W + x] ?? c.snakeBody;
+    for (let y = 8; y < 14; y++) {
+      px[y * G + x] = y === 13 ? c.snakeOutline : y === 9 ? c.snakeHighlight : c.snakeBody;
     }
   }
-  const head = classic.sprites.headOpen ?? classic.sprites.head;
-  // Rotate the up-facing head to face right.
-  const n = head.length;
-  const right = Array.from({ length: n }, (_, y) =>
-    Array.from({ length: n }, (_, x) => head[n - 1 - x][y]).join(''),
-  );
-  put(right, 5, 8);
-  put(classic.sprites.food[0], 8, 1);
+  put(rotateRight(classic.sprites.headOpen ?? classic.sprites.head), 3, 5);
+  put(classic.sprites.food[0], 14, 7);
   return px;
 }
 
 function png(size, { pad = 0, bg = classic.colors.page } = {}) {
   const pic = picture();
   const inner = size - pad * 2;
-  const scale = Math.floor(inner / 16);
-  const off = Math.floor((size - scale * 16) / 2);
+  const scale = Math.floor(inner / G);
+  const off = Math.floor((size - scale * G) / 2);
   const bgc = hex(bg);
   const raw = Buffer.alloc((size * 4 + 1) * size);
   for (let y = 0; y < size; y++) {
@@ -63,8 +60,8 @@ function png(size, { pad = 0, bg = classic.colors.page } = {}) {
       const sx = Math.floor((x - off) / scale);
       const sy = Math.floor((y - off) / scale);
       let col = bgc;
-      if (sx >= 0 && sy >= 0 && sx < 16 && sy < 16) {
-        const p = pic[sy * 16 + sx];
+      if (sx >= 0 && sy >= 0 && sx < G && sy < G) {
+        const p = pic[sy * G + sx];
         if (p) col = hex(p);
       }
       raw.set(col, y * (size * 4 + 1) + 1 + x * 4);

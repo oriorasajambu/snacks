@@ -17,3 +17,9 @@ Added for feel:
 Still to check on a real phone:
 
 - Sound levels on a phone speaker, and whether the turn tick is welcome or annoying.
+
+## Follow-up after Rio's phone test
+
+- The eyes were too small to read on a phone, so the blink barely showed. Heads are now 12x12 (2 px past the cell on each side) with 3x3 eyes and 2x2 pupils. The blink turns the whites into green lids with a dark line, lasts 180 ms every 2.8 s, and doubles up every third time.
+- The open mouth was only a couple of pixels. It is now a wide-open pair of jaws with fangs, a dark mouth and a tongue.
+- Before and after: `docs/images/head-sprites-before-after.png`.

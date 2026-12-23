@@ -1,8 +1,12 @@
 import type { Cell, Dir, GameState } from '../engine';
 import type { ThemeManifest } from '../themes/types';
+import { HEAD_SIZE } from '../themes/types';
 import { Effects } from './effects';
 import { buildAtlas, makeCanvas } from './sprites';
 import type { SpriteAtlas } from './sprites';
+
+/** How far a head sprite reaches past its cell on each side. */
+const HEAD_MARGIN = (HEAD_SIZE - 8) / 2;
 
 /** Board pixels per cell in sprite mode. */
 export const CELL = 8;
@@ -289,9 +293,10 @@ export class BoardRenderer {
       let set = this.atlas.head;
       if (dead && (!frame.crash || frame.crash.t > 0.5)) set = this.atlas.headDead;
       else if (!dead && foodAhead(cur)) set = this.atlas.headOpen;
-      else if (frame.time % 3600 < 130) set = this.atlas.headBlink;
+      else if (isBlinking(frame.time)) set = this.atlas.headBlink;
       const sprite = set[dir];
-      if (sprite) ctx.drawImage(sprite, x0, y0);
+      // Heads are bigger than a cell and centred on it.
+      if (sprite) ctx.drawImage(sprite, x0 - HEAD_MARGIN, y0 - HEAD_MARGIN);
     } else {
       ctx.fillStyle = col.snakeHighlight;
       ctx.fillRect(x0 + px(1), y0 + px(1), cs - px(2), cs - px(2));
@@ -322,6 +327,17 @@ function bar(
   const len = (ay === by ? Math.abs(bx - ax) : Math.abs(by - ay)) + cs - 2 * along;
   if (ay === by) ctx.fillRect(x0 + along, y0 + cross, len, thick);
   else ctx.fillRect(x0 + cross, y0 + along, thick, len);
+}
+
+/**
+ * Blinks every 2.8 s for 180 ms, with a quick double blink every third time,
+ * long enough to see at game speed.
+ */
+function isBlinking(time: number): boolean {
+  const cycle = time % 8400;
+  const t = cycle % 2800;
+  if (t < 180) return true;
+  return cycle >= 5600 && t >= 300 && t < 450;
 }
 
 const AHEAD_X = [0, 1, 0, -1];

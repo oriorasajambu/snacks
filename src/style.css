@@ -523,7 +523,7 @@ button {
 
 .logo-snake {
   width: 256px;
-  height: 32px;
+  height: 48px;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
 }
