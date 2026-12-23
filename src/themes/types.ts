@@ -52,6 +52,10 @@ export interface ThemeManifest {
     readonly head: PixelSprite;
     /** Head facing up after a crash. */
     readonly headDead: PixelSprite;
+    /** Optional: head facing up with its mouth open, shown when food is right ahead. */
+    readonly headOpen?: PixelSprite;
+    /** Optional: head facing up with its eyes shut, shown for a blink now and then. */
+    readonly headBlink?: PixelSprite;
     /** Wall tile, drawn around the board. */
     readonly wall: PixelSprite;
     /** Food looks. Which one appears is cosmetic and never touches the game. */

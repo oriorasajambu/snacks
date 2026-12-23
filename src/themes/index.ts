@@ -32,6 +32,8 @@ export function validateTheme(theme: ThemeManifest): string[] {
   check('head', theme.sprites.head);
   check('headDead', theme.sprites.headDead);
   check('wall', theme.sprites.wall);
+  if (theme.sprites.headOpen) check('headOpen', theme.sprites.headOpen);
+  if (theme.sprites.headBlink) check('headBlink', theme.sprites.headBlink);
   if (theme.sprites.food.length === 0) problems.push('food: none');
   theme.sprites.food.forEach((f, i) => check(`food[${i}]`, f));
   if (theme.particles.length === 0) problems.push('particles: none');

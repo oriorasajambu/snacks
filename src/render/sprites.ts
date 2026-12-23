@@ -50,6 +50,8 @@ export interface SpriteAtlas {
   /** Indexed by direction: up, right, down, left. */
   readonly head: readonly Canvas2D[];
   readonly headDead: readonly Canvas2D[];
+  readonly headOpen: readonly Canvas2D[];
+  readonly headBlink: readonly Canvas2D[];
   readonly wall: Canvas2D;
   readonly food: readonly Canvas2D[];
 }
@@ -60,7 +62,38 @@ export function buildAtlas(theme: ThemeManifest): SpriteAtlas {
   return {
     head: dirs.map((d) => bakeSprite(rotateSprite(theme.sprites.head, d), p)),
     headDead: dirs.map((d) => bakeSprite(rotateSprite(theme.sprites.headDead, d), p)),
+    headOpen: dirs.map((d) =>
+      bakeSprite(rotateSprite(theme.sprites.headOpen ?? theme.sprites.head, d), p),
+    ),
+    headBlink: dirs.map((d) =>
+      bakeSprite(rotateSprite(theme.sprites.headBlink ?? theme.sprites.head, d), p),
+    ),
     wall: bakeSprite(theme.sprites.wall, p),
     food: theme.sprites.food.map((f) => bakeSprite(f, p)),
   };
+}
+
+/**
+ * A small title-screen picture from the theme's own sprites: a snake heading
+ * for a piece of food. Returned at native size; scale it up with CSS.
+ */
+export function drawLogoSnake(theme: ThemeManifest): Canvas2D {
+  const atlas = buildAtlas(theme);
+  const c = makeCanvas(SPRITE_SIZE * 8, SPRITE_SIZE);
+  const ctx = c.getContext('2d') as CanvasRenderingContext2D;
+  const col = theme.colors;
+  // Body: four cells with the same tube shading as the game.
+  ctx.fillStyle = col.snakeOutline;
+  ctx.fillRect(2, 1, 32, 6);
+  ctx.fillStyle = col.snakeBody;
+  ctx.fillRect(2, 1, 32, 5);
+  ctx.fillStyle = col.snakeHighlight;
+  ctx.fillRect(3, 2, 30, 1);
+  ctx.fillStyle = col.snakeOutline;
+  for (let x = 11; x < 32; x += 8) ctx.fillRect(x, 3, 2, 2);
+  const head = atlas.headOpen[1];
+  if (head) ctx.drawImage(head, 32, 0);
+  const food = atlas.food[0];
+  if (food) ctx.drawImage(food, 52, 0);
+  return c;
 }

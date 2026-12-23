@@ -286,9 +286,11 @@ export class BoardRenderer {
     const x0 = pts[0] as number;
     const y0 = pts[1] as number;
     if (cs === CELL) {
-      const sprite = (
-        dead && (!frame.crash || frame.crash.t > 0.5) ? this.atlas.headDead : this.atlas.head
-      )[dir];
+      let set = this.atlas.head;
+      if (dead && (!frame.crash || frame.crash.t > 0.5)) set = this.atlas.headDead;
+      else if (!dead && foodAhead(cur)) set = this.atlas.headOpen;
+      else if (frame.time % 3600 < 130) set = this.atlas.headBlink;
+      const sprite = set[dir];
       if (sprite) ctx.drawImage(sprite, x0, y0);
     } else {
       ctx.fillStyle = col.snakeHighlight;
@@ -320,6 +322,19 @@ function bar(
   const len = (ay === by ? Math.abs(bx - ax) : Math.abs(by - ay)) + cs - 2 * along;
   if (ay === by) ctx.fillRect(x0 + along, y0 + cross, len, thick);
   else ctx.fillRect(x0 + cross, y0 + along, thick, len);
+}
+
+const AHEAD_X = [0, 1, 0, -1];
+const AHEAD_Y = [-1, 0, 1, 0];
+
+/** True when the food is in the cell straight ahead of the head. */
+function foodAhead(state: GameState): boolean {
+  const head = state.snake[0];
+  const food = state.food;
+  if (!head || !food) return false;
+  return (
+    head.x + (AHEAD_X[state.dir] ?? 0) === food.x && head.y + (AHEAD_Y[state.dir] ?? 0) === food.y
+  );
 }
 
 function lerp(a: number, b: number, t: number): number {
