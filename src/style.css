@@ -877,3 +877,23 @@ button {
 .app:not(.kbd) :focus-visible {
   outline: none !important;
 }
+
+/* ---------- update banner ---------- */
+
+.update-banner {
+  position: fixed;
+  left: 50%;
+  top: max(10px, env(safe-area-inset-top));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 8px 8px 14px;
+  font-size: 9px;
+  background: var(--panel);
+  box-shadow:
+    0 0 0 3px var(--accent),
+    0 0 0 6px #0a0e18;
+  z-index: 30;
+  animation: screen-in 220ms steps(4);
+}

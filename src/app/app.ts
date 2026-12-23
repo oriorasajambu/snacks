@@ -17,6 +17,7 @@ import { formatCountdown } from '../ui/format';
 import { shareOrCopy } from '../ui/share';
 import { configFor } from './modes';
 import type { Mode } from './modes';
+import { setupPwa } from './pwa';
 import { GameSession, lastSecondsTick } from './session';
 
 /** Which screen is up. Menus cover the whole app; in-game states sit on the board. */
@@ -42,6 +43,8 @@ export class App {
   private readonly store = Store.browser();
   private readonly sfx = new Sfx();
   private lastOver: OverInfo | null = null;
+  /** Set when a new version is waiting; shown only outside a run. */
+  private pendingUpdate: (() => void) | null = null;
   private replayExit: () => void = () => this.showTitle();
   private readonly renderer: BoardRenderer;
   private session!: GameSession;
@@ -160,6 +163,10 @@ export class App {
 
     this.newSession();
     this.showTitle();
+    setupPwa((apply) => {
+      this.pendingUpdate = apply;
+      this.maybeShowUpdate();
+    });
 
     const frame = (t: number) => {
       const dt = this.lastFrame === 0 ? 16 : Math.min(100, t - this.lastFrame);
@@ -372,9 +379,29 @@ export class App {
 
   // ---------- screens ----------
 
+  /** Offers a waiting update, but only on a menu, never during a run. */
+  private maybeShowUpdate(): void {
+    const apply = this.pendingUpdate;
+    const old = this.el.root.querySelector('.update-banner');
+    if (!apply || this.screen === 'game' || this.screen === 'replay') {
+      old?.remove();
+      return;
+    }
+    if (old) return;
+    this.el.root.append(
+      h(
+        'div',
+        { class: 'update-banner', role: 'status' },
+        h('span', {}, 'A new version is ready'),
+        h('button', { class: 'chip', type: 'button', onclick: () => apply() }, 'Update'),
+      ),
+    );
+  }
+
   private setScreen(screen: Screen): void {
     this.screen = screen;
     this.el.root.dataset.screen = screen;
+    this.maybeShowUpdate();
     if (screen === 'game' || screen === 'replay') this.el.menu.replaceChildren();
   }
 
