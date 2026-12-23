@@ -5,10 +5,10 @@ import { FixedLoop, MAX_TICKS_PER_FRAME } from '../src/loop/fixedLoop';
 
 describe('presets', () => {
   it('speed up per food and stop at the cap', () => {
-    expect(ticksPerSecond('normal', 0)).toBe(8);
-    expect(ticksPerSecond('normal', 4)).toBe(9);
-    expect(ticksPerSecond('normal', 1000)).toBe(14);
-    expect(tickMs('chill', 0)).toBeCloseTo(1000 / 6);
+    expect(ticksPerSecond('normal', 0)).toBe(6);
+    expect(ticksPerSecond('normal', 25)).toBe(9);
+    expect(ticksPerSecond('normal', 1000)).toBe(10);
+    expect(tickMs('chill', 0)).toBeCloseTo(1000 / 4.5);
   });
 
   it('are distinct and ordered', () => {
