@@ -23,3 +23,10 @@ Still to check on a real phone:
 - The eyes were too small to read on a phone, so the blink barely showed. Heads are now 12x12 (2 px past the cell on each side) with 3x3 eyes and 2x2 pupils. The blink turns the whites into green lids with a dark line, lasts 180 ms every 2.8 s, and doubles up every third time.
 - The open mouth was only a couple of pixels. It is now a wide-open pair of jaws with fangs, a dark mouth and a tongue.
 - Before and after: `docs/images/head-sprites-before-after.png`.
+
+## Second follow-up after Rio's phone test
+
+- Dark dots on the snake's body (belly marks on every other cell) read as stray black pixels. Removed, in the game and in the title picture.
+- The red dot before REPLAY was a text character that sat below the text's centre line. It is now a square drawn with CSS and centred with the text.
+- The replay bar covered the bottom two rows of the board, which could hide food. It now sits under the board in the controls area.
+- The crash face (green lids with dark crosses) was hard to see on a phone. It now has dark X marks on white eyes, as easy to see as the open eyes.

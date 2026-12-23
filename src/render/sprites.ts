@@ -91,8 +91,6 @@ export function drawLogoSnake(theme: ThemeManifest): Canvas2D {
   ctx.fillRect(1, y + 1, 33, 5);
   ctx.fillStyle = col.snakeHighlight;
   ctx.fillRect(2, y + 2, 31, 1);
-  ctx.fillStyle = col.snakeOutline;
-  for (let x = 10; x < 32; x += 8) ctx.fillRect(x, y + 3, 2, 2);
   const head = atlas.headOpen[1];
   if (head) ctx.drawImage(head, 30, 0);
   const food = atlas.food[0];
