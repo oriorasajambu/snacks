@@ -1,52 +1,67 @@
-import type { Dir, GameConfig, GameEvent, GameState } from '../engine';
-import { bindDpad } from './controls';
+import type { Dir, GameEvent, GameState, PresetId } from '../engine';
+import { dailyFor, msUntilNextDay, shareText } from '../daily/daily';
+import { PRESETS, PRESET_ORDER } from '../game/presets';
+import { createDpad } from '../input/dpad';
 import { bindKeyboard } from '../input/keyboard';
 import { bindSwipe } from '../input/swipe';
 import { BoardRenderer } from '../render/renderer';
 import type { Replay } from '../replay';
-import { getTheme, DEFAULT_THEME_ID } from '../themes';
+import { Store } from '../storage/store';
+import type { ControlStyle } from '../storage/store';
+import { getTheme, THEMES } from '../themes';
 import { h } from '../ui/dom';
+import { formatCountdown } from '../ui/format';
+import { shareOrCopy } from '../ui/share';
+import { configFor } from './modes';
+import type { Mode } from './modes';
 import { GameSession } from './session';
 
-type View = 'start' | 'playing' | 'paused' | 'over';
+/** Which screen is up. Menus cover the whole app; in-game states sit on the board. */
+type Screen = 'title' | 'picker' | 'settings' | 'best' | 'game';
+type GameView = 'ready' | 'playing' | 'paused' | 'countdown' | 'over';
 
-/** A fresh random seed for a classic run. */
-export function randomSeed(): number {
-  const a = new Uint32Array(1);
-  crypto.getRandomValues(a);
-  return a[0] as number;
-}
+const COUNTDOWN_STEP_MS = 600;
 
 /**
- * The app shell: layout, HUD, overlays and input wiring around one
+ * The app shell: layout, HUD, screens and input wiring around one
  * GameSession at a time.
  */
 export class App {
+  private readonly store = Store.browser();
   private readonly renderer: BoardRenderer;
   private session!: GameSession;
-  private view: View = 'start';
+  private mode: Mode = { kind: 'classic', preset: 'normal' };
+  private screen: Screen = 'title';
+  private gameView: GameView = 'ready';
+  private countdownTimer = 0;
+  private lastFrame = 0;
+  private readonly reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+
   private readonly el: {
     root: HTMLElement;
     stage: HTMLElement;
-    canvas: HTMLCanvasElement;
     overlay: HTMLElement;
+    menu: HTMLElement;
     score: HTMLElement;
+    best: HTMLElement;
+    modeLabel: HTMLElement;
     pause: HTMLButtonElement;
-    controls: HTMLElement;
+    toast: HTMLElement;
   };
-  private lastFrame = 0;
 
   constructor(mount: HTMLElement) {
     const canvas = h('canvas', { class: 'board', 'aria-label': 'Game board', role: 'img' });
     const overlay = h('div', { class: 'overlay', 'aria-live': 'polite' });
     const score = h('span', { class: 'hud-value' }, '0');
+    const best = h('span', { class: 'hud-value dim' }, '0');
+    const modeLabel = h('div', { class: 'hud-mode' }, 'NORMAL');
     const pause = h(
       'button',
       {
         class: 'icon-btn',
         type: 'button',
         'aria-label': 'Pause',
-        onclick: () => this.togglePause(),
+        onclick: () => this.pauseOrResume(),
       },
       h('span', { class: 'icon-pause', 'aria-hidden': 'true' }),
     );
@@ -54,50 +69,55 @@ export class App {
       'header',
       { class: 'hud' },
       h('div', { class: 'hud-item' }, h('span', { class: 'hud-label' }, 'SCORE'), score),
-      h('div', { class: 'hud-title' }, 'SNACKS'),
+      h('div', { class: 'hud-item' }, h('span', { class: 'hud-label' }, 'BEST'), best),
+      modeLabel,
       pause,
     );
     const stage = h('main', { class: 'stage' }, h('div', { class: 'board-wrap' }, canvas, overlay));
-    const controls = h('div', { class: 'controls' });
-    const coarse = window.matchMedia('(pointer: coarse)').matches;
-    // Swipe is the default on touch screens; the D-pad shows on request (settings).
-    const root = h(
+    const controls = h(
       'div',
-      { class: 'app', 'data-controls': coarse ? 'swipe' : 'swipe' },
-      hud,
-      stage,
-      controls,
+      { class: 'controls' },
+      createDpad((d) => this.onDir(d)),
     );
+    const menu = h('div', { class: 'menu-layer' });
+    const toast = h('div', { class: 'toast', role: 'status' });
+    const root = h('div', { class: 'app' }, hud, stage, controls, menu, toast);
     mount.replaceChildren(root);
-    this.el = { root, stage, canvas, overlay, score, pause, controls };
+    this.el = { root, stage, overlay, menu, score, best, modeLabel, pause, toast };
 
     this.renderer = new BoardRenderer(canvas);
-    this.renderer.setTheme(getTheme(DEFAULT_THEME_ID));
+    this.renderer.setTheme(getTheme(this.store.settings.theme));
     this.renderer.setBoard(20, 20);
-
-    controls.appendChild(bindDpad((d) => this.onDir(d)));
+    this.applySettings();
 
     bindKeyboard(window, {
       onDir: (d) => this.onDir(d),
-      onPause: () => this.togglePause(),
+      onPause: () => this.pauseOrResume(),
       onRestart: () => {
-        if (this.view === 'over') this.newRun();
+        if (this.screen === 'game' && this.gameView === 'over') this.startRun();
       },
+      onBack: () => this.back(),
     });
     bindSwipe(root, {
-      enabled: () => this.view === 'start' || this.view === 'playing',
+      enabled: () =>
+        this.screen === 'game' && (this.gameView === 'ready' || this.gameView === 'playing'),
       onDir: (d) => this.onDir(d),
     });
 
     new ResizeObserver(() => this.layout()).observe(stage);
     window.addEventListener('resize', () => this.layout());
+    const autoPause = () => this.autoPause();
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) this.autoPause();
+      if (document.hidden) autoPause();
     });
-    window.addEventListener('blur', () => this.autoPause());
-    window.addEventListener('pagehide', () => this.autoPause());
+    window.addEventListener('blur', autoPause);
+    window.addEventListener('pagehide', autoPause);
+    screen.orientation?.addEventListener?.('change', autoPause);
+    this.reducedMotionQuery.addEventListener?.('change', () => this.applySettings());
 
-    this.newRun();
+    this.newSession();
+    this.showTitle();
+
     const frame = (t: number) => {
       const dt = this.lastFrame === 0 ? 16 : Math.min(100, t - this.lastFrame);
       this.lastFrame = t;
@@ -107,102 +127,554 @@ export class App {
     requestAnimationFrame(frame);
   }
 
+  // ---------- settings and layout ----------
+
+  private get reducedMotion(): boolean {
+    const s = this.store.settings.reducedMotion;
+    return s === null ? this.reducedMotionQuery.matches : s;
+  }
+
+  private applySettings(): void {
+    const s = this.store.settings;
+    this.el.root.dataset.controls = s.controls;
+    this.el.root.dataset.dpadSide = s.dpadSide;
+    this.el.root.classList.toggle('reduced-motion', this.reducedMotion);
+    this.renderer.effects.reducedMotion = this.reducedMotion;
+    const theme = getTheme(s.theme);
+    const css = document.documentElement.style;
+    css.setProperty('--page', theme.colors.page);
+    css.setProperty('--panel', theme.colors.panel);
+    css.setProperty('--accent', theme.colors.accent);
+    css.setProperty('--accent-dark', theme.colors.accentDark);
+    css.setProperty('--text', theme.colors.text);
+    css.setProperty('--text-dim', theme.colors.textDim);
+    css.setProperty('--danger', theme.colors.danger);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme.colors.page);
+    requestAnimationFrame(() => this.layout());
+  }
+
   private layout(): void {
     const s = this.el.stage;
     this.renderer.resize(s.clientWidth, s.clientHeight, window.devicePixelRatio || 1);
   }
 
-  private newRun(): void {
-    const config: GameConfig = { width: 20, height: 20, preset: 'normal', seed: randomSeed() };
+  private toast(text: string): void {
+    const t = this.el.toast;
+    t.textContent = text;
+    t.classList.remove('show');
+    void t.offsetWidth;
+    t.classList.add('show');
+  }
+
+  // ---------- runs ----------
+
+  private newSession(): void {
+    const config = configFor(this.mode);
     this.renderer.effects.clear();
-    this.session = new GameSession(config, this.renderer, {
-      onEvents: (events, state) => this.onEvents(events, state),
-      onOver: (state, replay) => this.onOver(state, replay),
-    });
+    this.renderer.setBoard(config.width, config.height);
+    this.session = new GameSession(
+      config,
+      this.renderer,
+      {
+        onEvents: (events, state) => this.onEvents(events, state),
+        onOver: (state, replay) => this.onOver(state, replay),
+      },
+      { reducedMotion: this.reducedMotion },
+    );
     this.el.score.textContent = '0';
+    this.el.best.textContent = String(this.currentBest());
+    this.el.best.classList.remove('beaten');
+    this.el.modeLabel.textContent =
+      this.mode.kind === 'daily'
+        ? `DAILY #${this.mode.daily.number}`
+        : PRESETS[this.mode.preset].label.toUpperCase();
     this.layout();
-    this.show('start');
+  }
+
+  private currentBest(): number {
+    if (this.mode.kind === 'daily') return this.store.daily(this.mode.daily.number)?.best ?? 0;
+    return this.store.best(this.mode.preset, 20, 20);
+  }
+
+  private startRun(mode: Mode = this.mode): void {
+    window.clearTimeout(this.countdownTimer);
+    if (mode.kind === 'daily') {
+      // Refresh in case midnight UTC passed while the app was open.
+      mode = { kind: 'daily', daily: dailyFor(new Date()) };
+    }
+    this.mode = mode;
+    if (mode.kind === 'classic') this.store.updateSettings({ lastPreset: mode.preset });
+    this.newSession();
+    this.setScreen('game');
+    this.setGameView('ready');
   }
 
   private onDir(dir: Dir): void {
-    if (this.view === 'start' || this.view === 'playing') {
+    if (this.screen !== 'game') return;
+    if (this.gameView === 'ready' || this.gameView === 'playing') {
       this.session.input(dir);
-      if (this.view === 'start' && this.session.state.status === 'playing') this.show('playing');
+      if (this.gameView === 'ready' && this.session.state.status === 'playing') {
+        this.setGameView('playing');
+      }
     }
   }
 
   private onEvents(events: readonly GameEvent[], state: GameState): void {
     for (const e of events) {
-      if (e.type === 'ate') {
-        this.el.score.textContent = String(state.score);
-        this.el.score.classList.remove('bump');
-        void this.el.score.offsetWidth;
-        this.el.score.classList.add('bump');
+      if (e.type !== 'ate') continue;
+      this.el.score.textContent = String(state.score);
+      bump(this.el.score);
+      const best = this.currentBest();
+      if (state.score > best) {
+        this.el.best.textContent = String(state.score);
+        if (!this.el.best.classList.contains('beaten')) {
+          this.el.best.classList.add('beaten');
+          if (best > 0) bump(this.el.best);
+        }
       }
     }
   }
 
-  private onOver(state: GameState, _replay: Replay): void {
-    this.show('over', state);
+  private onOver(state: GameState, replay: Replay): void {
+    const previousBest = this.currentBest();
+    const newBest =
+      this.mode.kind === 'daily'
+        ? this.store.recordDaily(this.mode.daily.number, this.mode.daily.key, replay)
+        : this.store.recordRun(replay, new Date());
+    this.el.best.classList.remove('beaten');
+    this.el.best.textContent = String(this.currentBest());
+    this.setGameView('over', { state, newBest, previousBest });
   }
 
-  private togglePause(): void {
-    if (this.view === 'playing') {
+  // ---------- pause ----------
+
+  private pauseOrResume(): void {
+    if (this.screen !== 'game') return;
+    if (this.gameView === 'playing') {
       this.session.pause();
-      this.show('paused');
-    } else if (this.view === 'paused') {
-      this.resume();
+      this.setGameView('paused');
+    } else if (this.gameView === 'paused') {
+      this.beginCountdown();
     }
   }
 
   private autoPause(): void {
-    if (this.view === 'playing' && this.session.isRunning) {
+    if (this.screen !== 'game') return;
+    if (this.gameView === 'playing' && this.session.isRunning) {
       this.session.pause();
-      this.show('paused');
+      this.setGameView('paused');
+    } else if (this.gameView === 'countdown') {
+      window.clearTimeout(this.countdownTimer);
+      this.setGameView('paused');
     }
   }
 
-  private resume(): void {
-    this.show('playing');
-    this.session.resume();
+  private beginCountdown(): void {
+    this.setGameView('countdown');
+    let n = 3;
+    const step = () => {
+      if (this.gameView !== 'countdown') return;
+      if (n === 0) {
+        this.setGameView('playing');
+        this.session.resume();
+        return;
+      }
+      this.el.overlay.replaceChildren(h('div', { class: 'countdown' }, String(n)));
+      n--;
+      this.countdownTimer = window.setTimeout(step, COUNTDOWN_STEP_MS);
+    };
+    step();
   }
 
-  private show(view: View, state?: GameState): void {
-    this.view = view;
-    this.el.root.dataset.view = view;
+  private back(): void {
+    if (this.screen === 'game') {
+      if (this.gameView === 'playing') this.pauseOrResume();
+      else if (this.gameView !== 'countdown') this.showTitle();
+    } else if (this.screen !== 'title') {
+      this.showTitle();
+    }
+  }
+
+  // ---------- screens ----------
+
+  private setScreen(screen: Screen): void {
+    this.screen = screen;
+    this.el.root.dataset.screen = screen;
+    if (screen === 'game') this.el.menu.replaceChildren();
+  }
+
+  private menu(...children: (Node | string | null | false)[]): HTMLElement {
+    const panel = h('section', { class: 'screen' }, ...children);
+    this.el.menu.replaceChildren(panel);
+    (panel.querySelector('button') as HTMLButtonElement | null)?.focus({ preventScroll: true });
+    return panel;
+  }
+
+  private showTitle(): void {
+    window.clearTimeout(this.countdownTimer);
+    if (this.screen === 'game' && this.session.state.status === 'playing') this.session.pause();
+    this.setScreen('title');
+    this.el.overlay.replaceChildren();
+    const daily = dailyFor(new Date());
+    const today = this.store.daily(daily.number);
+    const sub = h('span', { class: 'btn-sub' }, '');
+    const updateSub = () => {
+      sub.textContent = today
+        ? `Best ${today.best} · new in ${formatCountdown(msUntilNextDay(new Date()))}`
+        : 'Same board for everyone';
+    };
+    updateSub();
+    const timer = window.setInterval(() => {
+      if (!sub.isConnected) window.clearInterval(timer);
+      else updateSub();
+    }, 1000);
+    this.menu(
+      h(
+        'h1',
+        { class: 'logo', 'aria-label': 'Snacks' },
+        h('span', { class: 'logo-snake', 'aria-hidden': 'true' }),
+        h('span', { class: 'logo-text', 'aria-hidden': 'true' }, 'SNACKS'),
+      ),
+      h('p', { class: 'tagline' }, 'A tiny snake with a big appetite'),
+      h(
+        'div',
+        { class: 'menu-buttons' },
+        h('button', { class: 'btn', type: 'button', onclick: () => this.showPicker() }, 'Play'),
+        h(
+          'button',
+          {
+            class: 'btn daily',
+            type: 'button',
+            onclick: () => this.startRun({ kind: 'daily', daily }),
+          },
+          h('span', {}, `Daily #${daily.number}`),
+          sub,
+        ),
+        h(
+          'button',
+          { class: 'btn secondary', type: 'button', onclick: () => this.showBest() },
+          'Best runs',
+        ),
+        h(
+          'button',
+          { class: 'btn secondary', type: 'button', onclick: () => this.showSettings() },
+          'Settings',
+        ),
+      ),
+      h('p', { class: 'footer' }, `v${__APP_VERSION__}`),
+    );
+  }
+
+  private showPicker(): void {
+    this.setScreen('picker');
+    const last = this.store.settings.lastPreset;
+    const cards = PRESET_ORDER.map((id: PresetId) => {
+      const p = PRESETS[id];
+      const best = this.store.best(id, 20, 20);
+      return h(
+        'button',
+        {
+          class: `preset-card preset-${id}`,
+          type: 'button',
+          'aria-label': `${p.label}. ${p.blurb}. Best ${best}`,
+          onclick: () => this.startRun({ kind: 'classic', preset: id }),
+        },
+        h('span', { class: 'preset-name' }, p.label.toUpperCase()),
+        h('span', { class: 'preset-speed', 'aria-hidden': 'true' }, speedPips(id)),
+        h('span', { class: 'preset-blurb' }, p.blurb),
+        h('span', { class: 'preset-best' }, `BEST ${best}`),
+      );
+    });
+    const panel = this.menu(
+      h('h2', {}, 'CHOOSE SPEED'),
+      h('div', { class: 'preset-list' }, ...cards),
+      h(
+        'button',
+        { class: 'btn secondary', type: 'button', onclick: () => this.showTitle() },
+        'Back',
+      ),
+    );
+    (panel.querySelector(`.preset-${last}`) as HTMLButtonElement | null)?.focus({
+      preventScroll: true,
+    });
+  }
+
+  private showSettings(): void {
+    this.setScreen('settings');
+    const s = this.store.settings;
+    const motion = s.reducedMotion === null ? 'auto' : s.reducedMotion ? 'on' : 'off';
+    this.menu(
+      h('h2', {}, 'SETTINGS'),
+      setting(
+        'Sound',
+        [
+          ['on', 'On'],
+          ['off', 'Off'],
+        ],
+        s.muted ? 'off' : 'on',
+        (v) => this.store.updateSettings({ muted: v === 'off' }),
+      ),
+      setting(
+        'Reduce motion',
+        [
+          ['auto', 'Auto'],
+          ['on', 'On'],
+          ['off', 'Off'],
+        ],
+        motion,
+        (v) => {
+          this.store.updateSettings({ reducedMotion: v === 'auto' ? null : v === 'on' });
+          this.applySettings();
+        },
+      ),
+      setting<ControlStyle>(
+        'Controls',
+        [
+          ['swipe', 'Swipe'],
+          ['dpad', 'D-pad'],
+          ['both', 'Both'],
+        ],
+        s.controls,
+        (v) => {
+          this.store.updateSettings({ controls: v });
+          this.applySettings();
+        },
+      ),
+      setting(
+        'D-pad side',
+        [
+          ['left', 'Left'],
+          ['right', 'Right'],
+        ],
+        s.dpadSide,
+        (v) => {
+          this.store.updateSettings({ dpadSide: v });
+          this.applySettings();
+        },
+      ),
+      setting(
+        'Theme',
+        THEMES.map((t) => [t.id, t.name] as [string, string]),
+        s.theme,
+        (v) => {
+          this.store.updateSettings({ theme: v });
+          this.renderer.setTheme(getTheme(v));
+          this.applySettings();
+        },
+      ),
+      h(
+        'button',
+        { class: 'btn secondary', type: 'button', onclick: () => this.showTitle() },
+        'Back',
+      ),
+    );
+  }
+
+  private showBest(): void {
+    this.setScreen('best');
+    const presetRows = PRESET_ORDER.map((id) =>
+      h(
+        'li',
+        {},
+        h('span', {}, PRESETS[id].label),
+        h('span', { class: 'num' }, String(this.store.best(id, 20, 20))),
+      ),
+    );
+    const history = this.store.dailyHistory();
+    const dailyRows = history.length
+      ? history.map(({ dayNumber, entry }) =>
+          h(
+            'li',
+            {},
+            h('span', {}, `#${dayNumber}`),
+            h('span', { class: 'dim small' }, `first ${entry.first} · ${tries(entry.attempts)}`),
+            h('span', { class: 'num' }, String(entry.best)),
+          ),
+        )
+      : [h('li', { class: 'dim small empty' }, 'No dailies played yet')];
+    this.menu(
+      h('h2', {}, 'BEST RUNS'),
+      h('h3', {}, 'Classic'),
+      h('ul', { class: 'score-list' }, ...presetRows),
+      h('h3', {}, 'Daily'),
+      h('ul', { class: 'score-list scroll' }, ...dailyRows),
+      h(
+        'button',
+        { class: 'btn secondary', type: 'button', onclick: () => this.showTitle() },
+        'Back',
+      ),
+    );
+  }
+
+  private setGameView(
+    view: GameView,
+    over?: { state: GameState; newBest: boolean; previousBest: number },
+  ): void {
+    this.gameView = view;
+    this.el.root.dataset.game = view;
+    this.el.pause.disabled = view !== 'playing' && view !== 'paused';
+    this.el.pause.setAttribute('aria-label', view === 'paused' ? 'Resume' : 'Pause');
     const o = this.el.overlay;
+    if (view === 'countdown') return;
     o.replaceChildren();
-    if (view === 'start') {
+    if (view === 'ready') {
+      const touch = window.matchMedia('(pointer: coarse)').matches;
+      const dpadOnly = this.store.settings.controls === 'dpad';
       o.append(
         h(
           'div',
           { class: 'hint' },
-          h('div', { class: 'hint-keys', 'aria-hidden': 'true' }, '◀ ▲ ▶'),
-          h('p', {}, 'Swipe or press an arrow to start'),
+          h('div', { class: 'hint-keys', 'aria-hidden': 'true' }, '◀ ▲ ▼ ▶'),
+          h(
+            'p',
+            {},
+            touch
+              ? dpadOnly
+                ? 'Tap a direction to start'
+                : 'Swipe to start'
+              : 'Press an arrow to start',
+          ),
         ),
       );
     } else if (view === 'paused') {
-      o.append(
+      const panel = h(
+        'div',
+        { class: 'panel pop' },
+        h('h2', {}, 'PAUSED'),
         h(
-          'div',
-          { class: 'panel' },
-          h('h2', {}, 'PAUSED'),
-          h('button', { class: 'btn', type: 'button', onclick: () => this.resume() }, 'Resume'),
+          'button',
+          { class: 'btn', type: 'button', onclick: () => this.beginCountdown() },
+          'Resume',
+        ),
+        h(
+          'button',
+          { class: 'btn secondary', type: 'button', onclick: () => this.startRun() },
+          'Restart',
+        ),
+        h(
+          'button',
+          { class: 'btn secondary', type: 'button', onclick: () => this.showTitle() },
+          'Menu',
         ),
       );
-    } else if (view === 'over' && state) {
-      const won = state.status === 'won';
-      o.append(
-        h(
-          'div',
-          { class: 'panel pop' },
-          h('h2', { class: won ? 'win' : '' }, won ? 'YOU WIN!' : 'GAME OVER'),
-          h('p', { class: 'big-score' }, String(state.score)),
-          h('button', { class: 'btn', type: 'button', onclick: () => this.newRun() }, 'Retry'),
-        ),
-      );
-      (o.querySelector('button') as HTMLButtonElement | null)?.focus({ preventScroll: true });
+      o.append(panel);
+      (panel.querySelector('button') as HTMLButtonElement).focus({ preventScroll: true });
+    } else if (view === 'over' && over) {
+      o.append(this.gameOverPanel(over.state, over.newBest, over.previousBest));
+      (o.querySelector('.btn') as HTMLButtonElement | null)?.focus({ preventScroll: true });
     }
-    this.el.pause.disabled = view !== 'playing' && view !== 'paused';
   }
+
+  private gameOverPanel(state: GameState, newBest: boolean, previousBest: number): HTMLElement {
+    const won = state.status === 'won';
+    const daily = this.mode.kind === 'daily' ? this.mode.daily : null;
+    const entry = daily ? this.store.daily(daily.number) : null;
+    const lines: HTMLElement[] = [];
+    if (daily && entry) {
+      lines.push(
+        h('p', { class: 'stat-line' }, `Best today ${entry.best} · First ${entry.first}`),
+        h(
+          'p',
+          { class: 'stat-line dim' },
+          `${tries(entry.attempts)} · next in ${formatCountdown(msUntilNextDay(new Date()))}`,
+        ),
+      );
+    } else {
+      lines.push(
+        h(
+          'p',
+          { class: 'stat-line' },
+          newBest && previousBest > 0 ? `Old best ${previousBest}` : `Best ${this.currentBest()}`,
+        ),
+      );
+    }
+    const buttons: HTMLElement[] = [
+      h(
+        'button',
+        { class: 'btn', type: 'button', onclick: () => this.startRun() },
+        daily ? 'Try again' : 'Retry',
+      ),
+    ];
+    if (daily) {
+      buttons.push(
+        h(
+          'button',
+          { class: 'btn share', type: 'button', onclick: () => void this.share(state.score) },
+          'Share',
+        ),
+      );
+    }
+    buttons.push(
+      h(
+        'button',
+        { class: 'btn secondary', type: 'button', onclick: () => this.showTitle() },
+        'Menu',
+      ),
+    );
+    return h(
+      'div',
+      { class: 'panel pop over' },
+      newBest ? h('div', { class: 'badge' }, 'NEW BEST!') : null,
+      h('h2', { class: won ? 'win' : '' }, won ? 'BOARD CLEARED!' : 'GAME OVER'),
+      h('p', { class: 'big-score' }, String(state.score)),
+      ...lines,
+      h('div', { class: 'panel-buttons' }, ...buttons),
+    );
+  }
+
+  private async share(score: number): Promise<void> {
+    if (this.mode.kind !== 'daily') return;
+    const entry = this.store.daily(this.mode.daily.number);
+    const url = `${location.origin}${import.meta.env.BASE_URL}`;
+    const result = await shareOrCopy(shareText(this.mode.daily.number, entry?.best ?? score, url));
+    if (result === 'copied') this.toast('Copied to clipboard');
+    else if (result === 'failed') this.toast('Could not share');
+  }
+}
+
+function setting<T extends string>(
+  label: string,
+  options: readonly [T, string][],
+  value: T,
+  onChange: (v: T) => void,
+): HTMLElement {
+  const group = h('div', { class: 'segmented', role: 'radiogroup', 'aria-label': label });
+  for (const [v, text] of options) {
+    const b = h(
+      'button',
+      {
+        type: 'button',
+        role: 'radio',
+        'aria-checked': String(v === value),
+        class: v === value ? 'on' : '',
+      },
+      text,
+    );
+    b.addEventListener('click', () => {
+      group.querySelectorAll('button').forEach((x) => {
+        x.classList.remove('on');
+        x.setAttribute('aria-checked', 'false');
+      });
+      b.classList.add('on');
+      b.setAttribute('aria-checked', 'true');
+      onChange(v);
+    });
+    group.appendChild(b);
+  }
+  return h('div', { class: 'setting' }, h('span', { class: 'setting-label' }, label), group);
+}
+
+function tries(n: number): string {
+  return `${n} ${n === 1 ? 'try' : 'tries'}`;
+}
+
+function bump(el: HTMLElement): void {
+  el.classList.remove('bump');
+  void el.offsetWidth;
+  el.classList.add('bump');
+}
+
+function speedPips(id: PresetId): string {
+  const n = id === 'chill' ? 1 : id === 'normal' ? 2 : 3;
+  return '■'.repeat(n) + '□'.repeat(3 - n);
 }
