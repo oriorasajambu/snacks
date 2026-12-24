@@ -8,6 +8,7 @@ All notable changes to Snacks are recorded here. Versions follow [Semantic Versi
 
 - Release workflow: merging a new version to `main` tags it and publishes a GitHub Release with notes from this changelog and the built game as a zip.
 - AI groundwork for the benchmark: `runGame` takes options with a stall limit, a cap and an agent id, reports an outcome (`won`, `dead-wall`, `dead-self`, `stalled`, `capped`, `error`) and never throws on a bad agent. Agents get a run context with their own seed at reset. An agent registry with versioned ids, `OBS_SPEC` for model inputs, and shared grid helpers (`isDeadly`, BFS distances, flood count) checked against the engine on thousands of states. Agent code may not read the clock.
+- Five baseline agents in `src/ai/baselines/`, registered with frozen ids: `hamiltonian@1` (a fixed cycle through every cell, turned to fit the start, so it fills any board with an even number of cells), `survival@1` (eats only when it can still reach its tail, using a search that knows the body moves; otherwise follows its tail), `greedy-bfs@1` (shortest path with the body as walls, then the most room), `random-safe@1` and `random@1`. Exact results for each are pinned in tests.
 
 ## 1.0.0 - 2026-12-23
 
