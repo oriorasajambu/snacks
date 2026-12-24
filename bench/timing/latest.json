@@ -1,0 +1,51 @@
+{
+  "schema": "snacks-bench-timing/v1",
+  "bench": 1,
+  "set": "test",
+  "when": "2026-12-23T23:43:20.245Z",
+  "node": "v22.24.0",
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "commit": "cc00a85",
+  "agents": [
+    {
+      "id": "hamiltonian@1",
+      "decisions": 1987865,
+      "p50ms": 0,
+      "p99ms": 0,
+      "maxMs": 0.351,
+      "tooSlowForFrenzy": false
+    },
+    {
+      "id": "survival@1",
+      "decisions": 1279131,
+      "p50ms": 0.008,
+      "p99ms": 0.03,
+      "maxMs": 2.559,
+      "tooSlowForFrenzy": false
+    },
+    {
+      "id": "greedy-bfs@1",
+      "decisions": 49309,
+      "p50ms": 0.009,
+      "p99ms": 0.055,
+      "maxMs": 0.881,
+      "tooSlowForFrenzy": false
+    },
+    {
+      "id": "random-safe@1",
+      "decisions": 55904,
+      "p50ms": 0,
+      "p99ms": 0.001,
+      "maxMs": 0.978,
+      "tooSlowForFrenzy": false
+    },
+    {
+      "id": "random@1",
+      "decisions": 3737,
+      "p50ms": 0,
+      "p99ms": 0,
+      "maxMs": 0.003,
+      "tooSlowForFrenzy": false
+    }
+  ]
+}

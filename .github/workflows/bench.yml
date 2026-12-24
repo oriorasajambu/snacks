@@ -1,0 +1,30 @@
+name: Benchmark
+
+# The full test set (8,500 games), started by hand from the Actions tab. Fails
+# if any game differs from bench/results/test, and uploads the fresh reports
+# and decision times as an artefact.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-set:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run bench -- --set test --check --timing
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: snacks-bench-${{ github.sha }}
+          path: bench/out
+          if-no-files-found: warn

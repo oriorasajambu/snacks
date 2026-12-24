@@ -1,0 +1,297 @@
+{
+  "schema": "snacks-bench/v1",
+  "game": "snacks",
+  "bench": 1,
+  "engine": 1,
+  "set": "dev",
+  "board": {
+    "width": 30,
+    "height": 30
+  },
+  "limits": {
+    "stall": 1800,
+    "cap": 405000
+  },
+  "agents": [
+    {
+      "id": "hamiltonian@1",
+      "label": "Hamiltonian",
+      "applicable": true,
+      "summary": {
+        "games": 20,
+        "fill": {
+          "mean": 1,
+          "lo": 1,
+          "hi": 1
+        },
+        "score": {
+          "mean": 897,
+          "median": 897,
+          "p10": 897,
+          "p90": 897
+        },
+        "winRate": {
+          "mean": 1,
+          "lo": 0.838875,
+          "hi": 1
+        },
+        "movesPerFood": 224.395652,
+        "outcomes": {
+          "won": 20,
+          "dead-wall": 0,
+          "dead-self": 0,
+          "stalled": 0,
+          "capped": 0,
+          "error": 0,
+          "n/a": 0
+        }
+      },
+      "games": [
+        {"i":0,"seed":1754888202,"agentSeed":639354402,"outcome":"won","score":897,"ticks":203840},
+        {"i":1,"seed":4037131293,"agentSeed":3277304719,"outcome":"won","score":897,"ticks":202901},
+        {"i":2,"seed":2423723524,"agentSeed":1525028562,"outcome":"won","score":897,"ticks":207007},
+        {"i":3,"seed":888641061,"agentSeed":163400060,"outcome":"won","score":897,"ticks":198564},
+        {"i":4,"seed":3896169629,"agentSeed":1380554641,"outcome":"won","score":897,"ticks":205985},
+        {"i":5,"seed":2504165801,"agentSeed":2142228278,"outcome":"won","score":897,"ticks":203353},
+        {"i":6,"seed":1194043220,"agentSeed":2721006480,"outcome":"won","score":897,"ticks":205224},
+        {"i":7,"seed":1498341606,"agentSeed":2728812823,"outcome":"won","score":897,"ticks":204548},
+        {"i":8,"seed":4150364957,"agentSeed":3233831454,"outcome":"won","score":897,"ticks":204699},
+        {"i":9,"seed":1327832314,"agentSeed":1058821526,"outcome":"won","score":897,"ticks":198397},
+        {"i":10,"seed":3712682833,"agentSeed":1792049129,"outcome":"won","score":897,"ticks":200312},
+        {"i":11,"seed":1170306648,"agentSeed":3644120172,"outcome":"won","score":897,"ticks":196119},
+        {"i":12,"seed":2296773064,"agentSeed":2301826041,"outcome":"won","score":897,"ticks":207266},
+        {"i":13,"seed":916956121,"agentSeed":3009263311,"outcome":"won","score":897,"ticks":200784},
+        {"i":14,"seed":753429254,"agentSeed":2461987310,"outcome":"won","score":897,"ticks":194211},
+        {"i":15,"seed":695508283,"agentSeed":3286198164,"outcome":"won","score":897,"ticks":195285},
+        {"i":16,"seed":2576716091,"agentSeed":2740563762,"outcome":"won","score":897,"ticks":203384},
+        {"i":17,"seed":2601216514,"agentSeed":501818970,"outcome":"won","score":897,"ticks":203201},
+        {"i":18,"seed":2072269774,"agentSeed":1235608737,"outcome":"won","score":897,"ticks":195266},
+        {"i":19,"seed":1625693304,"agentSeed":1266131379,"outcome":"won","score":897,"ticks":195312}
+      ]
+    },
+    {
+      "id": "survival@1",
+      "label": "Survival",
+      "applicable": true,
+      "summary": {
+        "games": 20,
+        "fill": {
+          "mean": 0.988127,
+          "lo": 0.981828,
+          "hi": 0.992252
+        },
+        "score": {
+          "mean": 886.35,
+          "median": 889,
+          "p10": 873,
+          "p90": 893
+        },
+        "winRate": {
+          "mean": 0,
+          "lo": 0,
+          "hi": 0.161125
+        },
+        "movesPerFood": 144.764484,
+        "outcomes": {
+          "won": 0,
+          "dead-wall": 0,
+          "dead-self": 0,
+          "stalled": 20,
+          "capped": 0,
+          "error": 0,
+          "n/a": 0
+        }
+      },
+      "games": [
+        {"i":0,"seed":1754888202,"agentSeed":53145218,"outcome":"stalled","score":887,"ticks":125194},
+        {"i":1,"seed":4037131293,"agentSeed":2277614489,"outcome":"stalled","score":893,"ticks":130903},
+        {"i":2,"seed":2423723524,"agentSeed":2857555436,"outcome":"stalled","score":891,"ticks":132819},
+        {"i":3,"seed":888641061,"agentSeed":2452554893,"outcome":"stalled","score":887,"ticks":132663},
+        {"i":4,"seed":3896169629,"agentSeed":2750529425,"outcome":"stalled","score":885,"ticks":122443},
+        {"i":5,"seed":2504165801,"agentSeed":1883360066,"outcome":"stalled","score":891,"ticks":135490},
+        {"i":6,"seed":1194043220,"agentSeed":1711889686,"outcome":"stalled","score":883,"ticks":133208},
+        {"i":7,"seed":1498341606,"agentSeed":1973769057,"outcome":"stalled","score":890,"ticks":131496},
+        {"i":8,"seed":4150364957,"agentSeed":3847501315,"outcome":"stalled","score":889,"ticks":137106},
+        {"i":9,"seed":1327832314,"agentSeed":3824166091,"outcome":"stalled","score":889,"ticks":127406},
+        {"i":10,"seed":3712682833,"agentSeed":566428549,"outcome":"stalled","score":889,"ticks":121137},
+        {"i":11,"seed":1170306648,"agentSeed":1119948884,"outcome":"stalled","score":873,"ticks":119912},
+        {"i":12,"seed":2296773064,"agentSeed":645877395,"outcome":"stalled","score":893,"ticks":133879},
+        {"i":13,"seed":916956121,"agentSeed":3373626455,"outcome":"stalled","score":889,"ticks":127351},
+        {"i":14,"seed":753429254,"agentSeed":2746590018,"outcome":"stalled","score":891,"ticks":126650},
+        {"i":15,"seed":695508283,"agentSeed":1177316214,"outcome":"stalled","score":889,"ticks":130311},
+        {"i":16,"seed":2576716091,"agentSeed":3929019450,"outcome":"stalled","score":891,"ticks":129425},
+        {"i":17,"seed":2601216514,"agentSeed":53498961,"outcome":"stalled","score":843,"ticks":106126},
+        {"i":18,"seed":2072269774,"agentSeed":2477080094,"outcome":"stalled","score":891,"ticks":131687},
+        {"i":19,"seed":1625693304,"agentSeed":3404233595,"outcome":"stalled","score":893,"ticks":131034}
+      ]
+    },
+    {
+      "id": "greedy-bfs@1",
+      "label": "Greedy",
+      "applicable": true,
+      "summary": {
+        "games": 20,
+        "fill": {
+          "mean": 0.108696,
+          "lo": 0.0966,
+          "hi": 0.121795
+        },
+        "score": {
+          "mean": 97.5,
+          "median": 92,
+          "p10": 63,
+          "p90": 130
+        },
+        "winRate": {
+          "mean": 0,
+          "lo": 0,
+          "hi": 0.161125
+        },
+        "movesPerFood": 24.055897,
+        "outcomes": {
+          "won": 0,
+          "dead-wall": 1,
+          "dead-self": 19,
+          "stalled": 0,
+          "capped": 0,
+          "error": 0,
+          "n/a": 0
+        }
+      },
+      "games": [
+        {"i":0,"seed":1754888202,"agentSeed":2057025566,"outcome":"dead-self","score":70,"ticks":1547},
+        {"i":1,"seed":4037131293,"agentSeed":2272194938,"outcome":"dead-self","score":117,"ticks":2691},
+        {"i":2,"seed":2423723524,"agentSeed":857510869,"outcome":"dead-self","score":86,"ticks":2097},
+        {"i":3,"seed":888641061,"agentSeed":2034231351,"outcome":"dead-self","score":106,"ticks":2872},
+        {"i":4,"seed":3896169629,"agentSeed":2395311471,"outcome":"dead-self","score":77,"ticks":2096},
+        {"i":5,"seed":2504165801,"agentSeed":1073711323,"outcome":"dead-self","score":95,"ticks":2239},
+        {"i":6,"seed":1194043220,"agentSeed":3410220675,"outcome":"dead-wall","score":130,"ticks":2859},
+        {"i":7,"seed":1498341606,"agentSeed":3989817733,"outcome":"dead-self","score":79,"ticks":1772},
+        {"i":8,"seed":4150364957,"agentSeed":1171891539,"outcome":"dead-self","score":63,"ticks":1356},
+        {"i":9,"seed":1327832314,"agentSeed":3669597772,"outcome":"dead-self","score":83,"ticks":1659},
+        {"i":10,"seed":3712682833,"agentSeed":2834580336,"outcome":"dead-self","score":98,"ticks":2559},
+        {"i":11,"seed":1170306648,"agentSeed":2431494962,"outcome":"dead-self","score":92,"ticks":2091},
+        {"i":12,"seed":2296773064,"agentSeed":2304244772,"outcome":"dead-self","score":89,"ticks":2125},
+        {"i":13,"seed":916956121,"agentSeed":1607212205,"outcome":"dead-self","score":149,"ticks":3698},
+        {"i":14,"seed":753429254,"agentSeed":3016576344,"outcome":"dead-self","score":63,"ticks":1713},
+        {"i":15,"seed":695508283,"agentSeed":4233038968,"outcome":"dead-self","score":153,"ticks":4040},
+        {"i":16,"seed":2576716091,"agentSeed":1113577424,"outcome":"dead-self","score":70,"ticks":1490},
+        {"i":17,"seed":2601216514,"agentSeed":863627661,"outcome":"dead-self","score":119,"ticks":2856},
+        {"i":18,"seed":2072269774,"agentSeed":2711735751,"outcome":"dead-self","score":110,"ticks":2639},
+        {"i":19,"seed":1625693304,"agentSeed":209371845,"outcome":"dead-self","score":101,"ticks":2510}
+      ]
+    },
+    {
+      "id": "random-safe@1",
+      "label": "Random safe",
+      "applicable": true,
+      "summary": {
+        "games": 20,
+        "fill": {
+          "mean": 0.002397,
+          "lo": 0.001505,
+          "hi": 0.003344
+        },
+        "score": {
+          "mean": 2.15,
+          "median": 2,
+          "p10": 0,
+          "p90": 5
+        },
+        "winRate": {
+          "mean": 0,
+          "lo": 0,
+          "hi": 0.161125
+        },
+        "movesPerFood": 1104.069767,
+        "outcomes": {
+          "won": 0,
+          "dead-wall": 3,
+          "dead-self": 6,
+          "stalled": 11,
+          "capped": 0,
+          "error": 0,
+          "n/a": 0
+        }
+      },
+      "games": [
+        {"i":0,"seed":1754888202,"agentSeed":3315862766,"outcome":"dead-self","score":5,"ticks":1504},
+        {"i":1,"seed":4037131293,"agentSeed":410472596,"outcome":"stalled","score":0,"ticks":1800},
+        {"i":2,"seed":2423723524,"agentSeed":2477811106,"outcome":"dead-wall","score":5,"ticks":3091},
+        {"i":3,"seed":888641061,"agentSeed":3244754034,"outcome":"dead-wall","score":3,"ticks":3266},
+        {"i":4,"seed":3896169629,"agentSeed":4115041083,"outcome":"stalled","score":3,"ticks":3167},
+        {"i":5,"seed":2504165801,"agentSeed":3065416001,"outcome":"stalled","score":0,"ticks":1800},
+        {"i":6,"seed":1194043220,"agentSeed":1228437552,"outcome":"stalled","score":2,"ticks":2478},
+        {"i":7,"seed":1498341606,"agentSeed":3062617434,"outcome":"stalled","score":0,"ticks":1800},
+        {"i":8,"seed":4150364957,"agentSeed":2131921426,"outcome":"dead-self","score":4,"ticks":2300},
+        {"i":9,"seed":1327832314,"agentSeed":764024598,"outcome":"stalled","score":1,"ticks":2227},
+        {"i":10,"seed":3712682833,"agentSeed":1169857282,"outcome":"stalled","score":0,"ticks":1800},
+        {"i":11,"seed":1170306648,"agentSeed":379196216,"outcome":"dead-self","score":2,"ticks":1206},
+        {"i":12,"seed":2296773064,"agentSeed":3615286202,"outcome":"stalled","score":1,"ticks":2567},
+        {"i":13,"seed":916956121,"agentSeed":4165527946,"outcome":"stalled","score":0,"ticks":1800},
+        {"i":14,"seed":753429254,"agentSeed":3410869704,"outcome":"stalled","score":2,"ticks":3886},
+        {"i":15,"seed":695508283,"agentSeed":3458351252,"outcome":"dead-self","score":3,"ticks":1097},
+        {"i":16,"seed":2576716091,"agentSeed":806257539,"outcome":"stalled","score":0,"ticks":1800},
+        {"i":17,"seed":2601216514,"agentSeed":100098922,"outcome":"dead-self","score":5,"ticks":3179},
+        {"i":18,"seed":2072269774,"agentSeed":2717981303,"outcome":"dead-self","score":5,"ticks":3826},
+        {"i":19,"seed":1625693304,"agentSeed":294941256,"outcome":"dead-wall","score":2,"ticks":2881}
+      ]
+    },
+    {
+      "id": "random@1",
+      "label": "Random",
+      "applicable": true,
+      "summary": {
+        "games": 20,
+        "fill": {
+          "mean": 0.000167,
+          "lo": 0,
+          "hi": 0.00039
+        },
+        "score": {
+          "mean": 0.15,
+          "median": 0,
+          "p10": 0,
+          "p90": 1
+        },
+        "winRate": {
+          "mean": 0,
+          "lo": 0,
+          "hi": 0.161125
+        },
+        "movesPerFood": 965.333333,
+        "outcomes": {
+          "won": 0,
+          "dead-wall": 20,
+          "dead-self": 0,
+          "stalled": 0,
+          "capped": 0,
+          "error": 0,
+          "n/a": 0
+        }
+      },
+      "games": [
+        {"i":0,"seed":1754888202,"agentSeed":2336264518,"outcome":"dead-wall","score":0,"ticks":164},
+        {"i":1,"seed":4037131293,"agentSeed":3357107239,"outcome":"dead-wall","score":0,"ticks":96},
+        {"i":2,"seed":2423723524,"agentSeed":2215109526,"outcome":"dead-wall","score":0,"ticks":153},
+        {"i":3,"seed":888641061,"agentSeed":3767485925,"outcome":"dead-wall","score":0,"ticks":32},
+        {"i":4,"seed":3896169629,"agentSeed":1816582541,"outcome":"dead-wall","score":0,"ticks":68},
+        {"i":5,"seed":2504165801,"agentSeed":1466402881,"outcome":"dead-wall","score":0,"ticks":117},
+        {"i":6,"seed":1194043220,"agentSeed":2603469835,"outcome":"dead-wall","score":0,"ticks":134},
+        {"i":7,"seed":1498341606,"agentSeed":3080830350,"outcome":"dead-wall","score":1,"ticks":127},
+        {"i":8,"seed":4150364957,"agentSeed":2198391242,"outcome":"dead-wall","score":0,"ticks":43},
+        {"i":9,"seed":1327832314,"agentSeed":3194011392,"outcome":"dead-wall","score":0,"ticks":259},
+        {"i":10,"seed":3712682833,"agentSeed":2944612327,"outcome":"dead-wall","score":1,"ticks":129},
+        {"i":11,"seed":1170306648,"agentSeed":1302498576,"outcome":"dead-wall","score":0,"ticks":682},
+        {"i":12,"seed":2296773064,"agentSeed":1537101671,"outcome":"dead-wall","score":0,"ticks":203},
+        {"i":13,"seed":916956121,"agentSeed":2328479693,"outcome":"dead-wall","score":0,"ticks":74},
+        {"i":14,"seed":753429254,"agentSeed":4003797921,"outcome":"dead-wall","score":0,"ticks":64},
+        {"i":15,"seed":695508283,"agentSeed":352065816,"outcome":"dead-wall","score":0,"ticks":109},
+        {"i":16,"seed":2576716091,"agentSeed":1329623249,"outcome":"dead-wall","score":0,"ticks":59},
+        {"i":17,"seed":2601216514,"agentSeed":914195947,"outcome":"dead-wall","score":0,"ticks":136},
+        {"i":18,"seed":2072269774,"agentSeed":233365838,"outcome":"dead-wall","score":0,"ticks":103},
+        {"i":19,"seed":1625693304,"agentSeed":140260402,"outcome":"dead-wall","score":1,"ticks":144}
+      ]
+    }
+  ]
+}

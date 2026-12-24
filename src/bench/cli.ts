@@ -7,9 +7,11 @@
  *   --workers N           worker threads (default: one per CPU core)
  *   --check               compare with bench/results/<set>/; exit 1 on any change
  *   --update              write bench/results/<set>/ (and, for test, RESULTS.md and held-out seeds)
+ *
+ * A full run (no --board or --agents) also writes its fresh results to bench/out/<set>/.
  *   --timing              also time each agent's decisions (50 games of 20x20)
  *
- * A plain run writes to bench/out/<set>/, which git ignores.
+ * bench/out is ignored by git.
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -360,8 +362,10 @@ async function main(): Promise<number> {
     console.log('\nMATCH: every game equals the committed results.');
   }
 
+  // A full run always writes: to bench/results with --update, otherwise to bench/out (git-ignored),
+  // which is what CI uploads.
   const fullRun = !args.boards && !args.agentIds;
-  if (!args.check && fullRun) {
+  if (fullRun) {
     const dir = args.update ? resultsDir : join(root, 'bench', 'out', args.set);
     mkdirSync(dir, { recursive: true });
     for (const r of reports) {
