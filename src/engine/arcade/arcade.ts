@@ -357,16 +357,17 @@ function placePortals(
  * One Arcade tick. Pure, like Classic's step. The order of a tick is written
  * down in docs/arcade-rules.md and must stay in step with this function:
  *
- *  1. Read the input (a reverse is ignored).
+ *  1. Read the input (mushroom flip, a reverse is ignored), then dash.
  *  2. Work out the move's length from the effects active now.
  *  3. Move the head; a head entering a portal is put on the other one.
- *  4. Collisions: the board's edge, a maze wall, then the body.
- *  5. Eat.
- *  6. Grow or move the tail, then place new main food if it's missing.
- *  7. Advance the clock.
- *  8. End timers: portals close once the body is clear of them.
- *  9. Spawn what's due: portals.
- * 10. Check for a win.
+ *  4. Advance the clock (also on a tick that ends the run).
+ *  5. Collisions: the board's edge, a maze wall, then the body.
+ *  6. Eat food, an extra food or a power-up.
+ *  7. Grow or move the tail.
+ *  8. Place new main food if it's missing.
+ *  9. End timers: effects, dash, extras, the power-up, portals, the cloak.
+ * 10. Spawn what's due: the power-up, then portals.
+ * 11. Check for a win.
  */
 export function stepArcade(state: GameState, input: Dir | null, dashHeld: boolean): StepResult {
   let ar = state.arcade as ArcadeState;

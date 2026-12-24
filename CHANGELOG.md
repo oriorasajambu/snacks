@@ -4,6 +4,23 @@ All notable changes to Snacks are recorded here. Versions follow [Semantic Versi
 
 ## Unreleased
 
+## 1.2.0 - 2026-12-24
+
+Arcade: a second way to play, with five features you can mix. Classic is unchanged, and Classic replays, share links and benchmark results are the same as in 1.1.1.
+
+### Added
+
+- Arcade, from the title screen. Pick a speed and a mix: Party (everything), Labyrinth (maze and fog), Warp (portals, power-ups and dash) or Rush (power-ups and dash), all on 20x20, each with its own best per speed. Custom lets you turn the five features on and off by hand; it keeps no bests but can be shared.
+- Power-ups that appear every 6 to 10 seconds and stay 8: coffee (faster for 5 s), ice cube (slower for 5 s), black mushroom (reversed controls for 5 s, with a purple frame), cloak (pass through yourself for 4 s) and steak (up to 3 extra foods that last 10 s). Active effects show as chips with their time left.
+- Dash: hold the on-screen button (or Shift or Space on a keyboard) to move twice as fast for up to 2 seconds, then a 6 second cooldown. The button shows its state as a ring, and Settings lets you put it on the left or right.
+- Maze: wall blocks on the board, always leaving corridors at least 2 cells wide and a board that can still be filled.
+- Fog: you only see a 7 by 9 area that turns with the head. Walls and portals you have seen stay faintly drawn, and an arrow points to food out of view.
+- Portals: a pair opens 8 seconds in and then now and then, for 10 seconds; going into one brings you out of the other.
+- Arcade runs in Best runs, share links (link version 2) and replays (format 2, which records dash). Classic links and replays keep their old format, so older copies of the game still open them.
+- Watch AI can play the named mixes. All five baselines play Arcade: they see what a player sees under fog, know about walls, portals and power-ups, and handle the mushroom. Hamiltonian plays only mixes without fog or portals, using a loop through the maze.
+- The rule sheet `docs/arcade-rules.md`, with every number and the order of a tick, and golden runs in `tests/golden/arcade/` that check every tick of six Arcade games. Both are what a copy of the engine in another language has to match.
+- An Arcade view for models: `ARCADE_OBS_SPEC`, extra input channels and scalars for walls, portals, items, effects, dash and the fog.
+
 ## 1.1.1 - 2026-12-24
 
 ### Fixed

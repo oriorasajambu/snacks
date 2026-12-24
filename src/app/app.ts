@@ -8,7 +8,6 @@ import {
 } from '../ai/catalog';
 import { Sfx } from '../audio/sfx';
 import type { Dir, GameConfig, GameEvent, GameState, PresetId } from '../engine';
-import { arcadeEnabled } from './flags';
 import { BUILT, FEATURES, MIXES, mixFor, mixLabel, mixReady, modsFor } from './mixes';
 import type { FeatureId } from './mixes';
 import { dailyFor, dayNumber, msUntilNextDay, shareText } from '../daily/daily';
@@ -664,14 +663,12 @@ export class App {
         'div',
         { class: 'menu-buttons' },
         h('button', { class: 'btn', type: 'button', onclick: () => this.showPicker() }, 'Play'),
-        arcadeEnabled()
-          ? h(
-              'button',
-              { class: 'btn arcade', type: 'button', onclick: () => this.showArcade() },
-              h('span', {}, 'Arcade'),
-              h('span', { class: 'btn-sub' }, 'Power-ups, dash, maze, fog, portals'),
-            )
-          : null,
+        h(
+          'button',
+          { class: 'btn arcade', type: 'button', onclick: () => this.showArcade() },
+          h('span', {}, 'Arcade'),
+          h('span', { class: 'btn-sub' }, 'Power-ups, dash, maze, fog, portals'),
+        ),
         h(
           'button',
           {
@@ -895,17 +892,15 @@ export class App {
           this.applySettings();
         },
       ),
-      arcadeEnabled()
-        ? setting(
-            'Dash button side',
-            [
-              ['left', 'Left'],
-              ['right', 'Right'],
-            ],
-            s.dashSide,
-            (v) => this.store.updateSettings({ dashSide: v }),
-          )
-        : null,
+      setting(
+        'Dash button side',
+        [
+          ['left', 'Left'],
+          ['right', 'Right'],
+        ],
+        s.dashSide,
+        (v) => this.store.updateSettings({ dashSide: v }),
+      ),
       setting(
         'Theme',
         THEMES.map((t) => [t.id, t.name] as [string, string]),
@@ -973,19 +968,16 @@ export class App {
         ),
       ),
     );
-    const arcadeSection =
-      arcadeEnabled() || arcadeRows.length > 0
-        ? [
-            h('h3', {}, 'Arcade'),
-            h(
-              'ul',
-              { class: 'score-list' },
-              ...(arcadeRows.length
-                ? arcadeRows
-                : [h('li', { class: 'dim small empty' }, 'No Arcade bests yet')]),
-            ),
-          ]
-        : [];
+    const arcadeSection = [
+      h('h3', {}, 'Arcade'),
+      h(
+        'ul',
+        { class: 'score-list' },
+        ...(arcadeRows.length
+          ? arcadeRows
+          : [h('li', { class: 'dim small empty' }, 'No Arcade bests yet')]),
+      ),
+    ];
     this.menu(
       h('h2', {}, 'BEST RUNS'),
       h('h3', {}, 'Classic'),
@@ -1358,20 +1350,17 @@ export class App {
       },
     );
     boardSetting.hidden = c.mix !== 'classic';
-    // Arcade mixes need Arcade (behind ?arcade=1 until the release) and play on 20x20.
-    if (!arcadeEnabled()) c.mix = 'classic';
-    const mixSetting = arcadeEnabled()
-      ? setting(
-          'Mode',
-          [['classic', 'Classic'], ...MIXES.map((m) => [m.id, m.label] as [string, string])],
-          c.mix,
-          (v) => {
-            c.mix = v;
-            boardSetting.hidden = v !== 'classic';
-          },
-        )
-      : null;
-    mixSetting?.querySelector('.segmented')?.classList.add('wrap');
+    // Arcade mixes play on 20x20.
+    const mixSetting = setting(
+      'Mode',
+      [['classic', 'Classic'], ...MIXES.map((m) => [m.id, m.label] as [string, string])],
+      c.mix,
+      (v) => {
+        c.mix = v;
+        boardSetting.hidden = v !== 'classic';
+      },
+    );
+    mixSetting.querySelector('.segmented')?.classList.add('wrap');
     this.menu(
       h('h2', {}, 'WATCH AI'),
       agentSetting,
