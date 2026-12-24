@@ -227,7 +227,8 @@ export function runGame(
   const s = rec.state;
   if (error) outcome = 'error';
   else if (s.status === 'won') outcome = 'won';
-  else if (s.status === 'dead') outcome = s.deathCause === 'wall' ? 'dead-wall' : 'dead-self';
+  // A maze wall counts as a wall.
+  else if (s.status === 'dead') outcome = s.deathCause === 'self' ? 'dead-self' : 'dead-wall';
   return {
     score: s.score,
     ticks: s.tick,

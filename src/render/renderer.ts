@@ -45,6 +45,8 @@ export class BoardRenderer {
   private board = makeCanvas(1, 1);
   private bctx = this.board.getContext('2d') as CanvasRenderingContext2D;
   private floor = makeCanvas(1, 1);
+  /** Maze walls drawn into the floor; null without the maze. */
+  private walls: Uint8Array | null = null;
   /** Reused path buffer: x, y pairs in board pixels. */
   private pts = new Int32Array(2 * (50 * 50 + 4));
   readonly effects = new Effects();
@@ -139,9 +141,48 @@ export class BoardRenderer {
         }
       }
     }
+    if (this.walls) this.drawMaze(f);
+  }
+
+  /**
+   * Maze walls: the theme's wall tile with a dark shade over it, so they read
+   * apart from the board's edge, plus a 1 px shadow under each wall run.
+   */
+  private drawMaze(f: CanvasRenderingContext2D): void {
+    const walls = this.walls;
+    if (!walls) return;
+    const cs = this.cs;
+    const w = this.width;
+    for (let y = 0; y < this.height; y++) {
+      for (let x = 0; x < w; x++) {
+        if (walls[y * w + x] !== 1) continue;
+        const px = (x + 1) * cs;
+        const py = (y + 1) * cs;
+        if (cs === CELL) f.drawImage(this.atlas.wall, px, py);
+        else {
+          f.fillStyle = this.theme.palette.a ?? '#444';
+          f.fillRect(px, py, cs, cs);
+        }
+        f.fillStyle = 'rgba(0, 0, 0, 0.28)';
+        f.fillRect(px, py, cs, cs);
+        const below = y + 1 < this.height && walls[(y + 1) * w + x] === 1;
+        if (!below) {
+          f.fillStyle = 'rgba(0, 0, 0, 0.35)';
+          f.fillRect(px, py + cs, cs, Math.max(1, cs >> 3));
+        }
+      }
+    }
+  }
+
+  /** Sets the maze walls to draw (null for none). Rebuilds the floor when they change. */
+  setWalls(walls: Uint8Array | null): void {
+    if (walls === this.walls) return;
+    this.walls = walls;
+    this.rebuildFloor();
   }
 
   draw(frame: RenderFrame, dtMs: number): void {
+    this.setWalls(frame.cur.arcade?.walls ?? null);
     this.effects.update(dtMs);
     const ctx = this.bctx;
     ctx.drawImage(this.floor, 0, 0);
