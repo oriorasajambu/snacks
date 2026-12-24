@@ -12,6 +12,8 @@ export interface LoopHooks {
   tick(): boolean;
   /** Draws a frame. `alpha` is in [0, 1]: how far we are from the last tick to the next. */
   render(alpha: number, frameMs: number): void;
+  /** Optional: the most ticks one frame may run. Fast replays raise it. Default MAX_TICKS_PER_FRAME. */
+  maxTicksPerFrame?(): number;
 }
 
 /** A frame longer than this is clamped, so a stall never runs a burst of ticks. */
@@ -55,7 +57,8 @@ export class FixedLoop {
       this.acc += dt;
       let ticks = 0;
       let len = this.hooks.tickMs();
-      while (this.acc >= len && ticks < MAX_TICKS_PER_FRAME) {
+      const maxTicks = this.hooks.maxTicksPerFrame?.() ?? MAX_TICKS_PER_FRAME;
+      while (this.acc >= len && ticks < maxTicks) {
         this.acc -= len;
         ticks++;
         if (!this.hooks.tick()) {
@@ -65,7 +68,7 @@ export class FixedLoop {
         }
         len = this.hooks.tickMs();
       }
-      if (ticks === MAX_TICKS_PER_FRAME) this.acc = Math.min(this.acc, len);
+      if (ticks === maxTicks) this.acc = Math.min(this.acc, len);
       alpha = this.ticking ? Math.min(1, this.acc / len) : 1;
     }
     this.hooks.render(alpha, dt);

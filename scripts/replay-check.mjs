@@ -39,7 +39,7 @@ try {
   if (args.includes('--json')) console.log(JSON.stringify(run, null, 2));
   const c = replay.config;
   console.log(
-    `${mode.kind === 'daily' ? `daily ${mode.dayKey}` : 'classic'} · ${c.preset} · ${c.width}x${c.height} · seed ${c.seed}`,
+    `${mode.kind === 'daily' ? `daily ${mode.dayKey}` : mode.kind === 'ai' ? `ai ${mode.agentId}` : 'classic'} · ${c.preset} · ${c.width}x${c.height} · seed ${c.seed}`,
   );
   console.log(
     `recorded: score ${replay.score}, ${replay.ticks} ticks, ${replay.status}, ${replay.inputs.length} inputs, engine v${replay.engine}`,

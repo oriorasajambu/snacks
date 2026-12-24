@@ -20,7 +20,14 @@ import type { Replay, ReplayInput } from '.';
 export const SHARE_LINK_VERSION = 1;
 export const SHARE_PARAM = 'r';
 
-export type SharedMode = { kind: 'classic' } | { kind: 'daily'; dayKey: string };
+export type SharedMode =
+  | { kind: 'classic' }
+  | { kind: 'daily'; dayKey: string }
+  /** A run played by an AI agent, from the Watch AI screen or the benchmark. */
+  | { kind: 'ai'; agentId: string };
+
+/** Agent ids in links: short, plain characters only (see AGENT_ID in src/ai/registry). */
+const AGENT_ID_IN_LINK = /^[A-Za-z0-9@:._-]{1,64}$/;
 
 export interface SharedRun {
   readonly replay: Replay;
@@ -115,6 +122,11 @@ export function packRun(run: SharedRun): Uint8Array {
   if (mode.kind === 'daily') {
     w.u8(1);
     w.varint(daysFromDayKey(mode.dayKey));
+  } else if (mode.kind === 'ai') {
+    if (!AGENT_ID_IN_LINK.test(mode.agentId)) throw new ShareLinkError('bad agent id');
+    w.u8(2);
+    w.varint(mode.agentId.length);
+    for (let i = 0; i < mode.agentId.length; i++) w.u8(mode.agentId.charCodeAt(i));
   } else {
     w.u8(0);
   }
@@ -154,7 +166,14 @@ export function unpackRun(bytes: Uint8Array): SharedRun {
   let mode: SharedMode;
   if (kind === 0) mode = { kind: 'classic' };
   else if (kind === 1) mode = { kind: 'daily', dayKey: dayKeyFromDays(r.varint()) };
-  else throw new ShareLinkError('unknown mode in link');
+  else if (kind === 2) {
+    const len = r.varint();
+    if (len > 64) throw new ShareLinkError('bad agent in link');
+    let agentId = '';
+    for (let i = 0; i < len; i++) agentId += String.fromCharCode(r.u8());
+    if (!AGENT_ID_IN_LINK.test(agentId)) throw new ShareLinkError('bad agent in link');
+    mode = { kind: 'ai', agentId };
+  } else throw new ShareLinkError('unknown mode in link');
   const count = r.varint();
   if (count > ticks + 1) throw new ShareLinkError('too many inputs in link');
   const inputs: ReplayInput[] = [];

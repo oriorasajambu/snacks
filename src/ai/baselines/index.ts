@@ -1,3 +1,5 @@
+import type { Agent } from '..';
+import { BASELINE_INFO } from '../catalog';
 import { AgentRegistry } from '../registry';
 import { GreedyBfsAgent } from './greedy-bfs';
 import { HamiltonianBaseline, hasHamiltonianCycle } from './hamiltonian';
@@ -20,39 +22,24 @@ export const BASELINE_IDS = [
 
 export type BaselineId = (typeof BASELINE_IDS)[number];
 
+const FACTORIES: Readonly<Record<BaselineId, () => Agent>> = {
+  'hamiltonian@1': () => new HamiltonianBaseline(),
+  'survival@1': () => new SurvivalAgent(),
+  'greedy-bfs@1': () => new GreedyBfsAgent(),
+  'random-safe@1': () => new RandomAgent(true),
+  'random@1': () => new RandomAgent(false),
+};
+
 export function registerBaselines(registry: AgentRegistry): AgentRegistry {
-  return registry
-    .register({
-      id: 'hamiltonian@1',
-      label: 'Hamiltonian',
-      summary: 'Follows one cycle through every cell. Always wins on even boards, slowly.',
-      create: () => new HamiltonianBaseline(),
-      supports: hasHamiltonianCycle,
-    })
-    .register({
-      id: 'survival@1',
-      label: 'Survival',
-      summary: 'Eats only when it can still reach its tail afterwards; otherwise follows its tail.',
-      create: () => new SurvivalAgent(),
-    })
-    .register({
-      id: 'greedy-bfs@1',
-      label: 'Greedy',
-      summary: 'Takes the shortest path to the food, with its body as fixed walls.',
-      create: () => new GreedyBfsAgent(),
-    })
-    .register({
-      id: 'random-safe@1',
-      label: 'Random safe',
-      summary: 'Picks at random among moves that do not crash next tick.',
-      create: () => new RandomAgent(true),
-    })
-    .register({
-      id: 'random@1',
-      label: 'Random',
-      summary: 'Picks any non-reverse move at random. The floor.',
-      create: () => new RandomAgent(false),
+  for (const info of BASELINE_INFO) {
+    const id = info.id as BaselineId;
+    registry.register({
+      ...info,
+      create: FACTORIES[id],
+      ...(id === 'hamiltonian@1' ? { supports: hasHamiltonianCycle } : {}),
     });
+  }
+  return registry;
 }
 
 /** Every agent the game and the benchmark know about. */
