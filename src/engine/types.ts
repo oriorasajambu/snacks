@@ -16,17 +16,33 @@ export interface Cell {
 /** Speed preset ids. Speed is not part of the rules; it is recorded so scores can be kept apart. */
 export type PresetId = 'chill' | 'normal' | 'frenzy';
 
+/**
+ * Arcade's switches. A config without `mods` is Classic and runs Classic's
+ * rules, untouched. `v` is the Arcade rules version (ARCADE_RULES).
+ */
+export interface Mods {
+  readonly v: number;
+  readonly powerups: boolean;
+  readonly dash: boolean;
+  readonly maze: boolean;
+  readonly fog: boolean;
+  readonly portals: boolean;
+}
+
 export interface GameConfig {
   readonly width: number;
   readonly height: number;
   readonly preset: PresetId;
   /** Unsigned 32-bit seed. */
   readonly seed: number;
+  /** Arcade only. Absent for Classic and the daily. */
+  readonly mods?: Mods;
 }
 
 export type GameStatus = 'ready' | 'playing' | 'dead' | 'won';
 
-export type DeathCause = 'wall' | 'self';
+/** `maze` is a maze wall inside the board (Arcade only). */
+export type DeathCause = 'wall' | 'self' | 'maze';
 
 export interface GameState {
   readonly config: GameConfig;
@@ -41,6 +57,19 @@ export interface GameState {
   readonly rng: RngState;
   /** Set when status is 'dead'. */
   readonly deathCause: DeathCause | null;
+  /** Arcade's extra state. Absent for Classic. */
+  readonly arcade?: ArcadeState;
+}
+
+/**
+ * Arcade's extra state. Every time is a whole number of microseconds on the
+ * game clock, so replays and a Python copy of the rules match exactly.
+ */
+export interface ArcadeState {
+  /** Game time since the run started. Stays 0 while ready. */
+  readonly clockUs: number;
+  /** Length of the last move, for screen timing and replay seeking. */
+  readonly lastMoveUs: number;
 }
 
 export type GameEvent =

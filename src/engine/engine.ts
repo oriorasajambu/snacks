@@ -1,9 +1,11 @@
 import { createRng, nextInt } from '../rng';
+import { arcadeFingerprint, createArcade, stepArcade, validateMods } from './arcade/arcade';
 import type { Cell, Dir, GameConfig, GameEvent, GameState, GameStatus, StepResult } from './types';
 
 /**
- * Bump whenever a rule changes in a way that could change the outcome of a
- * replay. Every replay is stamped with it.
+ * Bump whenever a Classic rule changes in a way that could change the outcome
+ * of a replay. Every replay is stamped with it. Arcade's rules have their own
+ * version (ARCADE_RULES, in config.mods.v), so Arcade changes never bump this.
  */
 export const ENGINE_VERSION = 1;
 
@@ -47,6 +49,7 @@ export function validateConfig(config: GameConfig): void {
   if (config.preset !== 'chill' && config.preset !== 'normal' && config.preset !== 'frenzy') {
     throw new RangeError(`unknown preset ${String(config.preset)}`);
   }
+  if (config.mods !== undefined) validateMods(config.mods, width, height);
 }
 
 /** The cell where the head starts: middle of the board, leaving room for the body behind it. */
@@ -73,6 +76,7 @@ export function emptyCells(width: number, height: number, snake: readonly Cell[]
 
 export function createGame(config: GameConfig): GameState {
   validateConfig(config);
+  if (config.mods) return createArcade(config);
   const snake = startCells(config.width, config.height);
   const empty = emptyCells(config.width, config.height, snake);
   let rng = createRng(config.seed);
@@ -105,8 +109,12 @@ export function createGame(config: GameConfig): GameState {
  * - Tail rule: the tail moves before the collision check, so the head may
  *   enter the cell the tail is leaving. When the snake eats on that tick, the
  *   tail stays, and its cell counts as occupied.
+ *
+ * `dashHeld` is Arcade's dash button; Classic ignores it.
  */
-export function step(state: GameState, input: Dir | null): StepResult {
+export function step(state: GameState, input: Dir | null, dashHeld = false): StepResult {
+  // Arcade runs its own rules; Classic's below are never touched by it.
+  if (state.arcade) return stepArcade(state, input, dashHeld);
   if (state.status === 'dead' || state.status === 'won') {
     return { state, events: [] };
   }
@@ -201,5 +209,6 @@ export function fingerprint(state: GameState): string {
     state.rng.c,
     state.rng.d,
   ];
+  if (state.arcade) parts.push(arcadeFingerprint(state.arcade));
   return parts.join('|');
 }

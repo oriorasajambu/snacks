@@ -1,4 +1,4 @@
-import { isOver } from '../engine';
+import { isOver, nextMoveUs } from '../engine';
 import type { Cell, Dir, GameConfig, GameEvent, GameState } from '../engine';
 import { tickMs } from '../game/presets';
 import { DirectionQueue } from '../input/directionQueue';
@@ -32,8 +32,21 @@ export interface ReplayOptions {
 /** Where states come from: the player's inputs, or a recorded replay. */
 interface Source {
   readonly state: GameState;
-  step(input: Dir | null): { state: GameState; events: readonly GameEvent[] } | null;
+  step(
+    input: Dir | null,
+    dashHeld?: boolean,
+  ): { state: GameState; events: readonly GameEvent[] } | null;
   toReplay(): Replay;
+}
+
+/**
+ * How long the next tick lasts on screen, in ms at 1x. Classic: the preset's
+ * speed. Arcade: the engine's own move length, so the game clock and the wall
+ * clock agree.
+ */
+export function screenTickMs(state: GameState, dashHeld = false): number {
+  if (state.arcade) return nextMoveUs(state, dashHeld) / 1000;
+  return tickMs(state.config.preset, state.score);
 }
 
 function replaySource(opts: ReplayOptions): Source {
@@ -66,6 +79,9 @@ export class GameSession {
   private overSent = false;
   private paused = false;
   private stopped = false;
+  /** Arcade's dash button: held now, and pressed since the last tick. */
+  private dashDown = false;
+  private dashTapped = false;
   private readonly crashMs: number;
   readonly watching: boolean;
   speed: number;
@@ -83,7 +99,8 @@ export class GameSession {
     this.crashMs = options.reducedMotion ? CRASH_MS_REDUCED : CRASH_MS;
     this.pickFoodLook();
     this.loop = new FixedLoop({
-      tickMs: () => tickMs(config.preset, this.source.state.score) / this.speed,
+      // Read every frame, so a dash press changes the current wait at once.
+      tickMs: () => screenTickMs(this.source.state, this.dashForTick()) / this.speed,
       // Fast replays (16x, 64x) need more ticks per frame than live play allows.
       maxTicksPerFrame: () =>
         this.watching
@@ -126,6 +143,21 @@ export class GameSession {
       return;
     }
     this.queue.push(dir, s.dir);
+  }
+
+  /**
+   * Arcade's dash button. A press shorter than one tick still counts: the
+   * next tick sees it held, and the release on the tick after.
+   */
+  setDash(held: boolean): void {
+    if (this.watching) return;
+    if (held && !this.dashDown) this.dashTapped = true;
+    this.dashDown = held;
+  }
+
+  /** Whether the dash button counts as held for the next tick. */
+  private dashForTick(): boolean {
+    return this.state.arcade !== undefined && (this.dashDown || this.dashTapped);
   }
 
   pause(): void {
@@ -189,7 +221,9 @@ export class GameSession {
 
   private tick(): boolean {
     const before = this.state;
-    const result = this.source.step(this.watching ? null : this.queue.take());
+    const held = this.dashForTick();
+    this.dashTapped = false;
+    const result = this.source.step(this.watching ? null : this.queue.take(), held);
     if (!result) {
       // The replay ran out of ticks without a death (it was cut short).
       this.sendOver();
@@ -239,13 +273,17 @@ export class GameSession {
 /** The tick to start from so a replay's last `ms` milliseconds play at normal speed. */
 export function lastSecondsTick(replay: Replay, ms: number): number {
   const player = new ReplayPlayer(replay);
-  const scores: number[] = [];
-  while (player.next()) scores.push(player.current.score);
+  // Each tick's length on screen: the preset's for Classic, the game clock's for Arcade.
+  const lengths: number[] = [];
+  while (player.next()) {
+    const s = player.current;
+    lengths.push(s.arcade ? s.arcade.lastMoveUs / 1000 : tickMs(replay.config.preset, s.score));
+  }
   let remaining = ms;
-  let t = scores.length;
+  let t = lengths.length;
   while (t > 0 && remaining > 0) {
     t--;
-    remaining -= tickMs(replay.config.preset, scores[t] ?? 0);
+    remaining -= lengths[t] ?? 0;
   }
   return t;
 }
