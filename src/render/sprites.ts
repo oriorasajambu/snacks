@@ -1,5 +1,7 @@
+import type { ItemKind } from '../engine';
 import type { PixelSprite, ThemeManifest } from '../themes/types';
 import { HEAD_SIZE, SPRITE_SIZE } from '../themes/types';
+import { ITEM_PALETTE, ITEM_SPRITES } from './items';
 
 export type Canvas2D = HTMLCanvasElement;
 
@@ -54,6 +56,22 @@ export interface SpriteAtlas {
   readonly headBlink: readonly Canvas2D[];
   readonly wall: Canvas2D;
   readonly food: readonly Canvas2D[];
+  /** Arcade power-ups. */
+  readonly items: Readonly<Record<ItemKind, Canvas2D>>;
+}
+
+function bakeItems(theme: ThemeManifest): Record<ItemKind, Canvas2D> {
+  const own = theme.sprites.items ?? {};
+  const kinds = Object.keys(ITEM_SPRITES) as ItemKind[];
+  const out = {} as Record<ItemKind, Canvas2D>;
+  for (const k of kinds) {
+    const sprite = own[k];
+    // A theme's own sprite uses the theme's palette (falling back to the built-in colours).
+    out[k] = sprite
+      ? bakeSprite(sprite, { ...ITEM_PALETTE, ...theme.palette })
+      : bakeSprite(ITEM_SPRITES[k], ITEM_PALETTE);
+  }
+  return out;
 }
 
 export function buildAtlas(theme: ThemeManifest): SpriteAtlas {
@@ -70,6 +88,7 @@ export function buildAtlas(theme: ThemeManifest): SpriteAtlas {
     ),
     wall: bakeSprite(theme.sprites.wall, p),
     food: theme.sprites.food.map((f) => bakeSprite(f, p)),
+    items: bakeItems(theme),
   };
 }
 

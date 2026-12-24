@@ -1,26 +1,41 @@
 import type {
   ArcadeState,
+  BoardItem,
   Cell,
   Dir,
+  EffectKind,
+  Effects,
   GameConfig,
   GameEvent,
   GameState,
   GameStatus,
+  ItemKind,
   Mods,
   PortalPair,
   StepResult,
+  TimedCell,
 } from '../types';
 import type { RngState } from '../../rng';
 import { createRng, hashString, mix32, nextInt } from '../../rng';
 import { opposite, startCells } from '../engine';
 import {
   ARCADE_RULES,
+  EFFECT_US,
+  EXTRA_MAX,
+  EXTRA_US,
+  ITEM_KINDS,
+  ITEM_ON_BOARD_US,
+  ITEM_SALT,
+  ITEM_WAIT_MAX_MS,
+  ITEM_WAIT_MIN_MS,
+  MS,
   PLACE_MIN_FROM_HEAD,
   PORTAL_APART,
   PORTAL_FIRST_US,
   PORTAL_GAP_US,
   PORTAL_OPEN_US,
   PORTAL_SALT,
+  STEAK_EXTRAS,
 } from './rules';
 import { makeMaze } from './maze';
 import { moveUs } from './clock';
@@ -80,19 +95,26 @@ interface Board {
 
 /**
  * A map of the board where 1 means something is in the way of placing a new
- * thing: maze walls, open portals, the snake and, if given, the food.
+ * thing: maze walls, open portals, the power-up, extra foods, the snake and,
+ * if given, the food. With `forWin`, the power-up and extra foods don't
+ * count: they lie on cells the snake still has to fill.
  */
 function takenMap(
   board: Board,
   ar: ArcadeState,
   snake: readonly Cell[],
   food: Cell | null,
+  forWin = false,
 ): Uint8Array {
   const w = board.width;
   const taken = ar.walls ? ar.walls.slice() : new Uint8Array(w * board.height);
   if (ar.portals) {
     taken[ar.portals.a.y * w + ar.portals.a.x] = 1;
     taken[ar.portals.b.y * w + ar.portals.b.x] = 1;
+  }
+  if (!forWin) {
+    if (ar.item) taken[ar.item.cell.y * w + ar.item.cell.x] = 1;
+    for (const e of ar.extras) taken[e.cell.y * w + e.cell.x] = 1;
   }
   for (const c of snake) taken[c.y * w + c.x] = 1;
   if (food) taken[food.y * w + food.x] = 1;
@@ -112,7 +134,7 @@ function freeCells(board: Board, taken: Uint8Array, keep?: (c: Cell) => boolean)
   return out;
 }
 
-/** Open cells for the main food: not a wall, a portal or the snake. */
+/** Open cells for the main food: not a wall, a portal, a power-up, an extra food or the snake. */
 function foodCells(board: Board, ar: ArcadeState, snake: readonly Cell[]): Cell[] {
   return freeCells(board, takenMap(board, ar, snake, null));
 }
@@ -122,12 +144,29 @@ function draw<T>(rng: RngState, list: readonly T[]): [T, RngState] {
   return [list[i] as T, next];
 }
 
+/** A wait of 6 to 10 s in whole milliseconds, from the power-ups' stream. */
+function itemWait(rng: RngState): [number, RngState] {
+  const [ms, next] = nextInt(rng, ITEM_WAIT_MAX_MS - ITEM_WAIT_MIN_MS + 1);
+  return [(ITEM_WAIT_MIN_MS + ms) * MS, next];
+}
+
+export const NO_EFFECTS: Effects = { coffee: 0, ice: 0, mushroom: 0, cloak: 0 };
+
+/** True while an effect is on at this clock time. */
+export function effectOn(ar: ArcadeState, kind: EffectKind): boolean {
+  if (kind === 'cloak' && ar.cloakHeld) return true;
+  return ar.effects[kind] > ar.clockUs;
+}
+
 export function createArcade(config: GameConfig): GameState {
   const { width, height } = config;
   const snake = startCells(width, height);
   let rng = createRng(config.seed);
   let food: Cell | null = null;
   const walls = config.mods?.maze ? makeMaze(config.seed, width, height) : null;
+  let itemRng = createRng(streamSeed(config.seed, ITEM_SALT));
+  let nextItemUs = 0;
+  if (config.mods?.powerups) [nextItemUs, itemRng] = itemWait(itemRng);
   const arcade: ArcadeState = {
     clockUs: 0,
     lastMoveUs: 0,
@@ -135,6 +174,12 @@ export function createArcade(config: GameConfig): GameState {
     portalRng: createRng(streamSeed(config.seed, PORTAL_SALT)),
     portals: null,
     nextPortalUs: PORTAL_FIRST_US,
+    itemRng,
+    item: null,
+    nextItemUs,
+    extras: [],
+    effects: NO_EFFECTS,
+    cloakHeld: false,
   };
   const open = foodCells(config, arcade, snake);
   if (open.length > 0) [food, rng] = draw(rng, open);
@@ -152,9 +197,8 @@ export function createArcade(config: GameConfig): GameState {
   };
 }
 
-function speedOf(state: GameState, dash: boolean): SpeedEffects {
-  void state;
-  return { coffee: false, ice: false, dash };
+function speedOf(ar: ArcadeState, dash: boolean): SpeedEffects {
+  return { coffee: effectOn(ar, 'coffee'), ice: effectOn(ar, 'ice'), dash };
 }
 
 /**
@@ -163,7 +207,81 @@ function speedOf(state: GameState, dash: boolean): SpeedEffects {
  */
 export function nextMoveUs(state: GameState, dashHeld = false): number {
   void dashHeld;
-  return moveUs(state.config.preset, state.score, speedOf(state, false));
+  const ar = state.arcade as ArcadeState;
+  return moveUs(state.config.preset, state.score, speedOf(ar, false));
+}
+
+/**
+ * Places a new power-up: any free cell at least PLACE_MIN_FROM_HEAD moves
+ * from the head, then an even draw of its type. Null when nothing fits.
+ */
+function placeItem(
+  board: Board,
+  ar: ArcadeState,
+  snake: readonly Cell[],
+  food: Cell | null,
+): [BoardItem | null, RngState] {
+  const head = snake[0] as Cell;
+  const free = freeCells(board, takenMap(board, ar, snake, food), (c) => {
+    return manhattan(c, head) >= PLACE_MIN_FROM_HEAD;
+  });
+  if (free.length === 0) return [null, ar.itemRng];
+  const [cell, rng1] = draw(ar.itemRng, free);
+  const [kind, rng2] = draw(rng1, ITEM_KINDS);
+  return [{ kind, cell, endsUs: ar.clockUs + ITEM_ON_BOARD_US }, rng2];
+}
+
+/**
+ * Steak's extra foods: up to STEAK_EXTRAS on free cells (never past EXTRA_MAX
+ * on the board), always leaving a cell for the main food if it's missing.
+ */
+function placeExtras(
+  board: Board,
+  ar: ArcadeState,
+  snake: readonly Cell[],
+  food: Cell | null,
+): [TimedCell[], RngState] {
+  let rng = ar.itemRng;
+  const taken = takenMap(board, ar, snake, food);
+  const out: TimedCell[] = [];
+  const room = Math.min(STEAK_EXTRAS, EXTRA_MAX - ar.extras.length);
+  for (let k = 0; k < room; k++) {
+    const free = freeCells(board, taken);
+    if (free.length <= (food === null ? 1 : 0)) break;
+    let cell: Cell;
+    [cell, rng] = draw(rng, free);
+    taken[cell.y * board.width + cell.x] = 1;
+    out.push({ cell, endsUs: ar.clockUs + EXTRA_US });
+  }
+  return [out, rng];
+}
+
+/** Applies a power-up eaten at the current clock time. */
+function applyItem(
+  board: Board,
+  ar: ArcadeState,
+  kind: ItemKind,
+  snake: readonly Cell[],
+  food: Cell | null,
+  events: GameEvent[],
+): ArcadeState {
+  const now = ar.clockUs;
+  const fx = ar.effects;
+  switch (kind) {
+    case 'coffee':
+      return { ...ar, effects: { ...fx, coffee: now + EFFECT_US.coffee, ice: 0 } };
+    case 'ice':
+      return { ...ar, effects: { ...fx, ice: now + EFFECT_US.ice, coffee: 0 } };
+    case 'mushroom':
+      return { ...ar, effects: { ...fx, mushroom: now + EFFECT_US.mushroom } };
+    case 'cloak':
+      return { ...ar, effects: { ...fx, cloak: now + EFFECT_US.cloak }, cloakHeld: false };
+    case 'steak': {
+      const [added, itemRng] = placeExtras(board, ar, snake, food);
+      if (added.length > 0) events.push({ type: 'extrasSpawned', cells: added.map((e) => e.cell) });
+      return { ...ar, itemRng, extras: [...ar.extras, ...added] };
+    }
+  }
 }
 
 /**
@@ -228,20 +346,21 @@ export function stepArcade(state: GameState, input: Dir | null, dashHeld: boolea
   let status: GameStatus = state.status;
   let dir = state.dir;
 
-  // 1. Read the input.
-  const accepted = input !== null && input !== opposite(state.dir);
+  // 1. Read the input. Under the mushroom the direction is flipped half a turn.
+  const want = input !== null && effectOn(ar, 'mushroom') ? opposite(input) : input;
+  const accepted = want !== null && want !== opposite(state.dir);
   if (status === 'ready') {
     if (!accepted) return { state, events: [] };
     status = 'playing';
     events.push({ type: 'started' });
   }
-  if (accepted && input !== dir) {
-    dir = input;
+  if (accepted && want !== dir) {
+    dir = want;
     events.push({ type: 'turned', dir });
   }
 
   // 2. The move's length.
-  const len = moveUs(state.config.preset, state.score, speedOf(state, false));
+  const len = moveUs(state.config.preset, state.score, speedOf(ar, false));
   const tick = state.tick + 1;
   const { width, height } = state.config;
   const board: Board = state.config;
@@ -269,22 +388,38 @@ export function stepArcade(state: GameState, input: Dir | null, dashHeld: boolea
   if (step.x < 0 || step.y < 0 || step.x >= width || step.y >= height) return die('wall', step);
   if (ar.walls !== null && ar.walls[step.y * width + step.x] === 1) return die('maze', step);
   if (next !== step) events.push({ type: 'teleported', from: step, to: next });
-  const eats = same(next, state.food);
-  // The tail leaves its cell this tick unless the snake eats.
-  const blockers = eats ? state.snake.length : state.snake.length - 1;
-  for (let i = 0; i < blockers; i++) {
-    const c = state.snake[i] as Cell;
-    if (c.x === next.x && c.y === next.y) return die('self', next);
+  const extraIndex = ar.extras.findIndex((e) => same(e.cell, next));
+  const eatsFood = same(next, state.food);
+  const eats = eatsFood || extraIndex >= 0;
+  // The tail leaves its cell this tick unless the snake eats. Cloaked, the
+  // head passes through the body.
+  if (!effectOn(ar, 'cloak')) {
+    const blockers = eats ? state.snake.length : state.snake.length - 1;
+    for (let i = 0; i < blockers; i++) {
+      const c = state.snake[i] as Cell;
+      if (c.x === next.x && c.y === next.y) return die('self', next);
+    }
   }
 
   // 5-6. Eat, then grow or move the tail, then place new food.
   const snake: Cell[] = [next, ...state.snake];
   if (!eats) snake.pop();
   let { score, food, rng } = state;
-  if (eats) {
+  if (eatsFood) {
     score += 1;
     events.push({ type: 'ate', cell: next, score });
     food = null;
+  } else if (extraIndex >= 0) {
+    score += 1;
+    events.push({ type: 'extraEaten', cell: next, score });
+    arc = { ...arc, extras: arc.extras.filter((_, i) => i !== extraIndex) };
+  }
+  if (arc.item && same(next, arc.item.cell)) {
+    const kind = arc.item.kind;
+    events.push({ type: 'powerup', kind, cell: next });
+    const [wait, itemRng] = itemWait(arc.itemRng);
+    arc = { ...arc, item: null, itemRng, nextItemUs: clockUs + wait };
+    arc = applyItem(board, arc, kind, snake, food, events);
   }
   if (food === null) {
     const open = foodCells(board, arc, snake);
@@ -294,13 +429,50 @@ export function stepArcade(state: GameState, input: Dir | null, dashHeld: boolea
     }
   }
 
-  // 8. Portals close after their time, once no part of the body is between them.
+  // 8. End timers, in a fixed order: effects, extra foods, the power-up on
+  // the board, portals (once the body is clear), then the cloak (once the
+  // head is clear).
+  let effects = arc.effects;
+  for (const kind of ['coffee', 'ice', 'mushroom'] as const) {
+    if (effects[kind] !== 0 && effects[kind] <= clockUs) {
+      effects = { ...effects, [kind]: 0 };
+      events.push({ type: 'effectEnded', kind });
+    }
+  }
+  arc = { ...arc, effects };
+  if (arc.extras.some((e) => e.endsUs <= clockUs)) {
+    for (const e of arc.extras) {
+      if (e.endsUs <= clockUs) events.push({ type: 'extraExpired', cell: e.cell });
+    }
+    arc = { ...arc, extras: arc.extras.filter((e) => e.endsUs > clockUs) };
+  }
+  if (arc.item && arc.item.endsUs <= clockUs) {
+    events.push({ type: 'itemExpired', kind: arc.item.kind });
+    const [wait, itemRng] = itemWait(arc.itemRng);
+    arc = { ...arc, item: null, itemRng, nextItemUs: clockUs + wait };
+  }
   if (arc.portals && clockUs >= arc.portals.closesUs && !hasPortalJump(snake)) {
     arc = { ...arc, portals: null, nextPortalUs: clockUs + PORTAL_GAP_US };
     events.push({ type: 'portalsClosed' });
   }
+  if (arc.effects.cloak !== 0 && arc.effects.cloak <= clockUs) {
+    const onBody = snake.some((c, i) => i > 0 && same(c, next));
+    if (onBody) arc = { ...arc, cloakHeld: true };
+    else {
+      arc = { ...arc, effects: { ...arc.effects, cloak: 0 }, cloakHeld: false };
+      events.push({ type: 'effectEnded', kind: 'cloak' });
+    }
+  }
 
-  // 9. Spawn what's due.
+  // 9. Spawn what's due: the power-up, then portals.
+  if (mods.powerups && arc.item === null && clockUs >= arc.nextItemUs) {
+    const [item, itemRng] = placeItem(board, arc, snake, food);
+    arc = { ...arc, itemRng };
+    if (item) {
+      arc = { ...arc, item };
+      events.push({ type: 'itemSpawned', kind: item.kind, cell: item.cell });
+    }
+  }
   if (mods.portals && arc.portals === null && clockUs >= arc.nextPortalUs) {
     const [placed, portalRng] = placePortals(board, arc, snake, food);
     arc = { ...arc, portalRng };
@@ -311,8 +483,8 @@ export function stepArcade(state: GameState, input: Dir | null, dashHeld: boolea
     }
   }
 
-  // 10. A win: no open cell is left for food.
-  if (food === null && foodCells(board, arc, snake).length === 0) {
+  // 10. A win: every cell that isn't a wall or portal holds the snake.
+  if (food === null && freeCells(board, takenMap(board, arc, snake, null, true)).length === 0) {
     status = 'won';
     events.push({ type: 'won' });
   }
@@ -330,6 +502,7 @@ function cellText(c: Cell | null): string {
 /** Extra fingerprint parts for Arcade states (Classic adds nothing). */
 export function arcadeFingerprint(ar: ArcadeState): string {
   const p = ar.portals;
+  const fx = ar.effects;
   return [
     ar.clockUs,
     ar.lastMoveUs,
@@ -339,5 +512,13 @@ export function arcadeFingerprint(ar: ArcadeState): string {
     ar.portalRng.b,
     ar.portalRng.c,
     ar.portalRng.d,
+    ar.item ? `${ar.item.kind}@${cellText(ar.item.cell)}-${ar.item.endsUs}` : '-',
+    ar.nextItemUs,
+    ar.extras.map((e) => `${cellText(e.cell)}-${e.endsUs}`).join(',') || '-',
+    `${fx.coffee},${fx.ice},${fx.mushroom},${fx.cloak}${ar.cloakHeld ? 'h' : ''}`,
+    ar.itemRng.a,
+    ar.itemRng.b,
+    ar.itemRng.c,
+    ar.itemRng.d,
   ].join('|');
 }

@@ -17,6 +17,9 @@ import { bindKeyboard } from '../input/keyboard';
 import { bindSwipe } from '../input/swipe';
 import { BoardRenderer } from '../render/renderer';
 import { drawLogoSnake } from '../render/sprites';
+import { EFFECT_COLORS, ITEM_LABELS } from '../render/items';
+import { EFFECT_US } from '../engine/arcade/rules';
+import type { EffectKind } from '../engine';
 import { isPlayable } from '../replay';
 import type { Replay } from '../replay';
 import { Store } from '../storage/store';
@@ -115,7 +118,10 @@ export class App {
     pause: HTMLButtonElement;
     toast: HTMLElement;
     replayBar: HTMLElement;
+    fxBar: HTMLElement;
   };
+  /** What the effect chips last showed, so they're only redrawn when it changes. */
+  private fxKey = '';
 
   constructor(mount: HTMLElement) {
     const canvas = h('canvas', { class: 'board', 'aria-label': 'Game board', role: 'img' });
@@ -141,7 +147,13 @@ export class App {
       modeLabel,
       pause,
     );
-    const stage = h('main', { class: 'stage' }, h('div', { class: 'board-wrap' }, canvas, overlay));
+    // Arcade effect chips sit on the board's top edge.
+    const fxBar = h('div', { class: 'fx-bar', 'aria-live': 'polite' });
+    const stage = h(
+      'main',
+      { class: 'stage' },
+      h('div', { class: 'board-wrap' }, canvas, fxBar, overlay),
+    );
     // Replay controls live under the board, so they never hide part of it.
     const replayBar = h('div', { class: 'replay-bar' });
     const controls = h(
@@ -154,7 +166,19 @@ export class App {
     const toast = h('div', { class: 'toast', role: 'status' });
     const root = h('div', { class: 'app' }, hud, stage, controls, menu, toast);
     mount.replaceChildren(root);
-    this.el = { root, stage, overlay, menu, score, best, modeLabel, pause, toast, replayBar };
+    this.el = {
+      root,
+      stage,
+      overlay,
+      menu,
+      score,
+      best,
+      modeLabel,
+      pause,
+      toast,
+      replayBar,
+      fxBar,
+    };
 
     this.renderer = new BoardRenderer(canvas);
     this.renderer.setTheme(getTheme(this.store.settings.theme));
@@ -228,9 +252,43 @@ export class App {
       const dt = this.lastFrame === 0 ? 16 : Math.min(100, t - this.lastFrame);
       this.lastFrame = t;
       this.session.frame(t, dt);
+      this.drawEffectChips();
       requestAnimationFrame(frame);
     };
     requestAnimationFrame(frame);
+  }
+
+  /**
+   * Arcade's effect chips: one per running effect, with a bar that empties
+   * as it runs out. Redrawn only when what they show changes.
+   */
+  private drawEffectChips(): void {
+    const ar = this.session.state.arcade;
+    const active: { kind: EffectKind; left: number }[] = [];
+    if (ar && this.session.state.status === 'playing') {
+      for (const kind of ['coffee', 'ice', 'mushroom', 'cloak'] as const) {
+        const end = ar.effects[kind];
+        const held = kind === 'cloak' && ar.cloakHeld;
+        if (end > ar.clockUs || held) {
+          active.push({ kind, left: held ? 0 : (end - ar.clockUs) / EFFECT_US[kind] });
+        }
+      }
+    }
+    const key = active.map((a) => `${a.kind}:${Math.ceil(a.left * 20)}`).join(' ');
+    if (key === this.fxKey) return;
+    this.fxKey = key;
+    this.el.fxBar.replaceChildren(
+      ...active.map(({ kind, left }) =>
+        h(
+          'span',
+          {
+            class: `fx-chip fx-${kind}`,
+            style: `--fx:${EFFECT_COLORS[kind]};--left:${Math.max(0, left)}`,
+          },
+          ITEM_LABELS[kind].toUpperCase(),
+        ),
+      ),
+    );
   }
 
   // ---------- settings and layout ----------
@@ -353,8 +411,11 @@ export class App {
       else if (e.type === 'won') this.sfx.play('win');
       else if (e.type === 'ate') this.sfx.play('eat', { score: state.score });
       else if (e.type === 'teleported') this.sfx.play('warp');
+      else if (e.type === 'powerup') this.sfx.play('powerup');
+      else if (e.type === 'effectEnded') this.sfx.play('effectEnd');
+      else if (e.type === 'extraEaten') this.sfx.play('eat', { score: state.score });
       else if (e.type === 'portalsOpened') this.sfx.play('portalOpen');
-      if (e.type !== 'ate') continue;
+      if (e.type !== 'ate' && e.type !== 'extraEaten') continue;
       if (this.screen === 'replay') {
         this.el.score.textContent = String(state.score);
         continue;

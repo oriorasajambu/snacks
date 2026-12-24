@@ -1,5 +1,6 @@
 import type { Cell, Dir, GameState, PortalPair } from '../engine';
-import { PORTAL_BLINK_US } from '../engine/arcade/rules';
+import { EXTRA_BLINK_US, ITEM_BLINK_US, PORTAL_BLINK_US } from '../engine/arcade/rules';
+import { effectOn } from '../engine/arcade/arcade';
 import type { ThemeManifest } from '../themes/types';
 import { HEAD_SIZE } from '../themes/types';
 import { Effects } from './effects';
@@ -188,8 +189,10 @@ export class BoardRenderer {
     const ctx = this.bctx;
     ctx.drawImage(this.floor, 0, 0);
     this.drawPortals(frame);
+    this.drawItems(frame);
     this.drawFood(frame);
     this.drawSnake(frame);
+    this.drawMushroomEdge(frame);
     this.effects.draw(ctx, this.particleColors);
 
     const flash = this.effects.flashAlpha;
@@ -257,6 +260,57 @@ export class BoardRenderer {
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(x + Math.round(cx * u), y + Math.round(cy * u), px(1), px(1));
     }
+  }
+
+  /** True on the "off" beats of a blink, for things about to vanish. */
+  private blinkOff(time: number): boolean {
+    return Math.floor(time / 140) % 2 === 0;
+  }
+
+  /** The power-up on the board and steak's extra foods, blinking before they go. */
+  private drawItems(frame: RenderFrame): void {
+    const ar = frame.cur.arcade;
+    if (!ar) return;
+    const ctx = this.bctx;
+    const cs = this.cs;
+    const bob = Math.floor(frame.time / 400) % 2 === 0 ? -1 : 0;
+    ar.extras.forEach((e, i) => {
+      if (ar.clockUs >= e.endsUs - EXTRA_BLINK_US && this.blinkOff(frame.time)) return;
+      const x = (e.cell.x + 1) * cs;
+      const y = (e.cell.y + 1) * cs;
+      if (cs === CELL) {
+        const sprite = this.atlas.food[(frame.foodLook + i + 1) % this.atlas.food.length];
+        if (sprite) ctx.drawImage(sprite, x, y + bob);
+      } else {
+        ctx.fillStyle = this.theme.palette.r ?? '#f44';
+        ctx.fillRect(x, y, cs, cs);
+      }
+    });
+    const item = ar.item;
+    if (!item) return;
+    if (ar.clockUs >= item.endsUs - ITEM_BLINK_US && this.blinkOff(frame.time)) return;
+    const x = (item.cell.x + 1) * cs;
+    const y = (item.cell.y + 1) * cs;
+    if (cs === CELL) ctx.drawImage(this.atlas.items[item.kind], x, y + bob);
+    else ctx.drawImage(this.atlas.items[item.kind], x, y, cs, cs);
+  }
+
+  /** Under the mushroom, a purple frame round the board says the controls are flipped. */
+  private drawMushroomEdge(frame: RenderFrame): void {
+    const ar = frame.cur.arcade;
+    if (!ar || !effectOn(ar, 'mushroom')) return;
+    const ctx = this.bctx;
+    const cs = this.cs;
+    const t = Math.max(1, Math.round(cs / 4));
+    const x0 = cs;
+    const y0 = cs;
+    const w = this.width * cs;
+    const h = this.height * cs;
+    ctx.fillStyle = '#c77dff';
+    ctx.fillRect(x0, y0, w, t);
+    ctx.fillRect(x0, y0 + h - t, w, t);
+    ctx.fillRect(x0, y0, t, h);
+    ctx.fillRect(x0 + w - t, y0, t, h);
   }
 
   private drawFood(frame: RenderFrame): void {
@@ -340,12 +394,28 @@ export class BoardRenderer {
     const lo = px(1);
     const hi = px(7);
     const one = Math.max(1, px(1));
+    // Cloaked, the body is see-through, and blinks while the cloak waits for the head to be clear.
+    const ar = cur.arcade;
+    const cloaked = ar !== undefined && effectOn(ar, 'cloak');
+    if (cloaked) {
+      const ending = ar.cloakHeld || ar.effects.cloak - ar.clockUs < 600_000;
+      ctx.globalAlpha = ending && this.blinkOff(frame.time) ? 0.2 : 0.45;
+    }
     ctx.fillStyle = col.snakeOutline;
     tube(ctx, pts, count, lo + one, hi, cs);
     ctx.fillStyle = col.snakeHighlight;
     tube(ctx, pts, count, lo, hi - one, cs);
     ctx.fillStyle = col.snakeBody;
     tube(ctx, pts, count, lo + one, hi - one, cs);
+    // Coffee warms the snake, ice frosts it.
+    const tint =
+      ar && effectOn(ar, 'coffee') ? '#ff9f1c' : ar && effectOn(ar, 'ice') ? '#bde0fe' : '';
+    if (tint) {
+      ctx.globalAlpha = cloaked ? 0.15 : 0.35;
+      ctx.fillStyle = tint;
+      tube(ctx, pts, count, lo + one, hi - one, cs);
+    }
+    ctx.globalAlpha = 1;
 
     // Head sprite on top.
     const dir: Dir = cur.dir;

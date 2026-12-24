@@ -22,7 +22,7 @@ export const FEATURES: readonly Feature[] = [
  * Features that are built and playable. Each feature's pull request adds its
  * id here; until then its switch is greyed out and mixes that need it wait.
  */
-export const BUILT: ReadonlySet<FeatureId> = new Set<FeatureId>(['maze', 'portals']);
+export const BUILT: ReadonlySet<FeatureId> = new Set<FeatureId>(['maze', 'portals', 'powerups']);
 
 export type MixId = 'party' | 'labyrinth' | 'warp' | 'rush' | 'custom';
 export type NamedMixId = Exclude<MixId, 'custom'>;

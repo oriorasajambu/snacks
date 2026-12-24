@@ -81,6 +81,38 @@ export interface ArcadeState {
   readonly portals: PortalPair | null;
   /** When the next pair may open, on the game clock. */
   readonly nextPortalUs: number;
+  /** The power-ups' own random stream: timing, type, cell, steak's extras. */
+  readonly itemRng: RngState;
+  /** The power-up on the board, or null. */
+  readonly item: BoardItem | null;
+  /** When the next power-up may appear. */
+  readonly nextItemUs: number;
+  /** Steak's extra foods. */
+  readonly extras: readonly TimedCell[];
+  /** When each timed effect ends; 0 when off. */
+  readonly effects: Effects;
+  /** True while the cloak's time is up but the head is still on the body. */
+  readonly cloakHeld: boolean;
+}
+
+export type ItemKind = 'coffee' | 'ice' | 'mushroom' | 'cloak' | 'steak';
+/** Power-ups with a timer on the snake (steak acts at once). */
+export type EffectKind = 'coffee' | 'ice' | 'mushroom' | 'cloak';
+
+export interface Effects {
+  readonly coffee: number;
+  readonly ice: number;
+  readonly mushroom: number;
+  readonly cloak: number;
+}
+
+export interface TimedCell {
+  readonly cell: Cell;
+  readonly endsUs: number;
+}
+
+export interface BoardItem extends TimedCell {
+  readonly kind: ItemKind;
 }
 
 /** Two linked portal cells. Entering either puts the head on the other. */
@@ -102,7 +134,15 @@ export type GameEvent =
   /** Arcade: the head went into one portal and came out of the other. */
   | { readonly type: 'teleported'; readonly from: Cell; readonly to: Cell }
   | { readonly type: 'portalsOpened'; readonly a: Cell; readonly b: Cell }
-  | { readonly type: 'portalsClosed' };
+  | { readonly type: 'portalsClosed' }
+  /** Arcade power-ups. */
+  | { readonly type: 'itemSpawned'; readonly kind: ItemKind; readonly cell: Cell }
+  | { readonly type: 'itemExpired'; readonly kind: ItemKind }
+  | { readonly type: 'powerup'; readonly kind: ItemKind; readonly cell: Cell }
+  | { readonly type: 'effectEnded'; readonly kind: EffectKind }
+  | { readonly type: 'extrasSpawned'; readonly cells: readonly Cell[] }
+  | { readonly type: 'extraEaten'; readonly cell: Cell; readonly score: number }
+  | { readonly type: 'extraExpired'; readonly cell: Cell };
 
 export interface StepResult {
   readonly state: GameState;

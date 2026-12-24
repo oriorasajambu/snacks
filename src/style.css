@@ -108,6 +108,42 @@ button {
   image-rendering: crisp-edges;
 }
 
+/* ---------- Arcade effect chips ---------- */
+
+.fx-bar {
+  position: absolute;
+  top: 2px;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  pointer-events: none;
+  line-height: 1;
+}
+
+.fx-chip {
+  position: relative;
+  padding: 3px 6px 5px;
+  font-family: var(--font);
+  font-size: 7px;
+  color: #0d111c;
+  background: var(--fx);
+  overflow: hidden;
+}
+
+/* The bar along the bottom empties as the effect runs out. */
+.fx-chip::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  width: calc(var(--left) * 100%);
+  background: #0d111c;
+  opacity: 0.6;
+}
+
 /* ---------- HUD ---------- */
 
 .hud {
