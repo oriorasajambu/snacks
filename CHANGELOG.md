@@ -7,6 +7,7 @@ All notable changes to Snacks are recorded here. Versions follow [Semantic Versi
 ### Added
 
 - Release workflow: merging a new version to `main` tags it and publishes a GitHub Release with notes from this changelog and the built game as a zip.
+- AI groundwork for the benchmark: `runGame` takes options with a stall limit, a cap and an agent id, reports an outcome (`won`, `dead-wall`, `dead-self`, `stalled`, `capped`, `error`) and never throws on a bad agent. Agents get a run context with their own seed at reset. An agent registry with versioned ids, `OBS_SPEC` for model inputs, and shared grid helpers (`isDeadly`, BFS distances, flood count) checked against the engine on thousands of states. Agent code may not read the clock.
 
 ## 1.0.0 - 2026-12-23
 
