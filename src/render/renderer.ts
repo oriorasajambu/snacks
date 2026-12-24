@@ -1,6 +1,7 @@
 import type { Cell, Dir, GameState, PortalPair } from '../engine';
 import { EXTRA_BLINK_US, ITEM_BLINK_US, PORTAL_BLINK_US } from '../engine/arcade/rules';
 import { effectOn } from '../engine/arcade/arcade';
+import { fogView } from '../engine/arcade/fog';
 import type { ThemeManifest } from '../themes/types';
 import { HEAD_SIZE } from '../themes/types';
 import { Effects } from './effects';
@@ -49,6 +50,9 @@ export class BoardRenderer {
   private floor = makeCanvas(1, 1);
   /** Maze walls drawn into the floor; null without the maze. */
   private walls: Uint8Array | null = null;
+  /** Fog: cells seen so far this run, and the run they belong to. */
+  private seen: Uint8Array | null = null;
+  private seenFor: { config: object; tick: number } | null = null;
   /** Reused path buffer: x, y pairs in board pixels. */
   private pts = new Int32Array(2 * (50 * 50 + 4));
   readonly effects = new Effects();
@@ -191,6 +195,7 @@ export class BoardRenderer {
     this.drawPortals(frame);
     this.drawItems(frame);
     this.drawFood(frame);
+    this.drawFog(frame);
     this.drawSnake(frame);
     this.drawMushroomEdge(frame);
     this.effects.draw(ctx, this.particleColors);
@@ -293,6 +298,145 @@ export class BoardRenderer {
     const y = (item.cell.y + 1) * cs;
     if (cs === CELL) ctx.drawImage(this.atlas.items[item.kind], x, y + bob);
     else ctx.drawImage(this.atlas.items[item.kind], x, y, cs, cs);
+  }
+
+  /**
+   * Fog: everything outside the head's view goes dark, with a lighter band
+   * just outside it for a soft edge. Walls seen this run stay faintly drawn,
+   * and so do open portals that were seen. The snake is drawn after, so
+   * the whole body always shows. The food, when out of view, shows as an
+   * arrow on the view's edge.
+   */
+  private drawFog(frame: RenderFrame): void {
+    const cur = frame.cur;
+    const view = fogView(cur);
+    if (!view) {
+      this.seen = null;
+      this.seenFor = null;
+      return;
+    }
+    const w = this.width;
+    const h = this.height;
+    // A new run (or a jump back in a replay) starts a fresh memory.
+    const sf = this.seenFor;
+    if (!this.seen || !sf || sf.config !== cur.config || cur.tick < sf.tick) {
+      this.seen = new Uint8Array(w * h);
+    }
+    this.seenFor = { config: cur.config, tick: cur.tick };
+    const seen = this.seen;
+    for (let i = 0; i < view.length; i++) if (view[i] === 1) seen[i] = 1;
+    const ctx = this.bctx;
+    const cs = this.cs;
+    const near = (x: number, y: number): boolean => {
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const nx = x + dx;
+          const ny = y + dy;
+          if (nx >= 0 && ny >= 0 && nx < w && ny < h && view[ny * w + nx] === 1) return true;
+        }
+      }
+      return false;
+    };
+    const dark = this.theme.colors.page;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (view[y * w + x] === 1) continue;
+        ctx.globalAlpha = near(x, y) ? 0.78 : 1;
+        ctx.fillStyle = dark;
+        ctx.fillRect((x + 1) * cs, (y + 1) * cs, cs, cs);
+      }
+    }
+    // Remembered walls and portals, faint.
+    ctx.globalAlpha = 0.3;
+    const walls = cur.arcade?.walls;
+    if (walls) {
+      for (let i = 0; i < walls.length; i++) {
+        if (walls[i] !== 1 || view[i] === 1 || seen[i] !== 1) continue;
+        const x = i % w;
+        const y = (i - x) / w;
+        if (cs === CELL) ctx.drawImage(this.atlas.wall, (x + 1) * cs, (y + 1) * cs);
+        else {
+          ctx.fillStyle = this.theme.palette.a ?? '#444';
+          ctx.fillRect((x + 1) * cs, (y + 1) * cs, cs, cs);
+        }
+      }
+    }
+    const pair = cur.arcade?.portals;
+    if (pair) {
+      for (const p of [pair.a, pair.b]) {
+        const i = p.y * w + p.x;
+        if (view[i] === 1 || seen[i] !== 1) continue;
+        ctx.fillStyle = '#c77dff';
+        ctx.fillRect((p.x + 1) * cs + 1, (p.y + 1) * cs + 1, cs - 2, cs - 2);
+      }
+    }
+    ctx.globalAlpha = 1;
+    this.drawFoodArrow(frame, view);
+  }
+
+  /** A small arrow on the edge of the view, pointing at the food. */
+  private drawFoodArrow(frame: RenderFrame, view: Uint8Array): void {
+    const cur = frame.cur;
+    const head = cur.snake[0];
+    const food = cur.food;
+    const w = this.width;
+    if (!head || !food || view[food.y * w + food.x] === 1) return;
+    // Walk from the head towards the food and stop at the last visible cell.
+    let lastX = head.x;
+    let lastY = head.y;
+    const steps = Math.max(Math.abs(food.x - head.x), Math.abs(food.y - head.y));
+    for (let k = 1; k <= steps; k++) {
+      const nx = Math.round(head.x + ((food.x - head.x) * k) / steps);
+      const ny = Math.round(head.y + ((food.y - head.y) * k) / steps);
+      if (view[ny * w + nx] !== 1) break;
+      lastX = nx;
+      lastY = ny;
+    }
+    const dx = food.x - head.x;
+    const dy = food.y - head.y;
+    const horizontal = Math.abs(dx) >= Math.abs(dy);
+    const dir: Dir = horizontal ? (dx > 0 ? 1 : 3) : dy > 0 ? 2 : 0;
+    if (Math.floor(frame.time / 300) % 3 === 0) return;
+    const cs = this.cs;
+    const u = cs / CELL;
+    const px = (lastX + 1) * cs;
+    const py = (lastY + 1) * cs;
+    const ctx = this.bctx;
+    ctx.fillStyle = this.theme.palette.r ?? '#e8364f';
+    // A 5-pixel arrowhead pointing `dir`, drawn as rows of a triangle.
+    for (let i = 0; i < 3; i++) {
+      const len = (5 - i * 2) * u;
+      const off = (1.5 + i) * u;
+      const a = Math.round((CELL / 2) * u - len / 2);
+      if (dir === 1)
+        ctx.fillRect(
+          px + Math.round(off + 2 * u),
+          py + a,
+          Math.max(1, Math.round(u)),
+          Math.round(len),
+        );
+      else if (dir === 3)
+        ctx.fillRect(
+          px + Math.round(cs - off - 3 * u),
+          py + a,
+          Math.max(1, Math.round(u)),
+          Math.round(len),
+        );
+      else if (dir === 2)
+        ctx.fillRect(
+          px + a,
+          py + Math.round(off + 2 * u),
+          Math.round(len),
+          Math.max(1, Math.round(u)),
+        );
+      else
+        ctx.fillRect(
+          px + a,
+          py + Math.round(cs - off - 3 * u),
+          Math.round(len),
+          Math.max(1, Math.round(u)),
+        );
+    }
   }
 
   /** Under the mushroom, a purple frame round the board says the controls are flipped. */
