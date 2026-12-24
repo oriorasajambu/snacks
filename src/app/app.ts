@@ -7,6 +7,9 @@ import {
 } from '../ai/catalog';
 import { Sfx } from '../audio/sfx';
 import type { Dir, GameConfig, GameEvent, GameState, PresetId } from '../engine';
+import { arcadeEnabled } from './flags';
+import { BUILT, FEATURES, MIXES, mixFor, mixLabel, mixReady, modsFor } from './mixes';
+import type { FeatureId } from './mixes';
 import { dailyFor, dayNumber, msUntilNextDay, shareText } from '../daily/daily';
 import { PRESETS, PRESET_ORDER } from '../game/presets';
 import { createDpad } from '../input/dpad';
@@ -36,7 +39,8 @@ import { setupPwa } from './pwa';
 import { GameSession, lastSecondsTick } from './session';
 
 /** Which screen is up. Menus cover the whole app; in-game states sit on the board. */
-type Screen = 'title' | 'picker' | 'settings' | 'best' | 'game' | 'replay' | 'shared' | 'ai';
+type Screen =
+  'title' | 'picker' | 'arcade' | 'settings' | 'best' | 'game' | 'replay' | 'shared' | 'ai';
 type GameView = 'ready' | 'playing' | 'paused' | 'countdown' | 'over';
 
 const COUNTDOWN_STEP_MS = 600;
@@ -92,6 +96,8 @@ export class App {
   private readonly renderer: BoardRenderer;
   private session!: GameSession;
   private mode: Mode = { kind: 'classic', preset: 'normal' };
+  /** The Arcade screen's Custom switches, kept while the app is open. */
+  private customFeatures = new Set<FeatureId>();
   private screen: Screen = 'title';
   private gameView: GameView = 'ready';
   private countdownTimer = 0;
@@ -294,15 +300,26 @@ export class App {
     this.el.score.textContent = '0';
     this.el.best.textContent = String(this.currentBest());
     this.el.best.classList.remove('beaten');
-    this.el.modeLabel.textContent =
-      this.mode.kind === 'daily'
-        ? `DAILY #${this.mode.daily.number}`
-        : `${PRESETS[this.mode.preset].label.toUpperCase()}${this.mode.seed !== undefined ? ' · SEED' : ''}`;
+    this.el.modeLabel.textContent = this.modeLabel(true);
     this.layout();
+  }
+
+  /** The HUD's mode label, like NORMAL, DAILY #3 or PARTY · NORMAL. */
+  private modeLabel(withSeed: boolean): string {
+    const m = this.mode;
+    if (m.kind === 'daily') return `DAILY #${m.daily.number}`;
+    const speed = PRESETS[m.preset].label.toUpperCase();
+    const seed = withSeed && m.seed !== undefined ? ' · SEED' : '';
+    if (m.kind === 'arcade') return `${mixLabel(mixFor(m.mods)).toUpperCase()} · ${speed}${seed}`;
+    return `${speed}${seed}`;
   }
 
   private currentBest(): number {
     if (this.mode.kind === 'daily') return this.store.daily(this.mode.daily.number)?.best ?? 0;
+    if (this.mode.kind === 'arcade') {
+      const mix = mixFor(this.mode.mods);
+      return mix === 'custom' ? 0 : this.store.arcadeBest(mix, this.mode.preset);
+    }
     return this.store.best(this.mode.preset, 20, 20);
   }
 
@@ -313,7 +330,7 @@ export class App {
       mode = { kind: 'daily', daily: dailyFor(new Date()) };
     }
     this.mode = mode;
-    if (mode.kind === 'classic') this.store.updateSettings({ lastPreset: mode.preset });
+    if (mode.kind !== 'daily') this.store.updateSettings({ lastPreset: mode.preset });
     this.newSession();
     this.setScreen('game');
     this.setGameView('ready');
@@ -357,10 +374,14 @@ export class App {
   private onOver(state: GameState, replay: Replay): void {
     if (this.session.watching) return;
     const previousBest = this.currentBest();
-    const newBest =
-      this.mode.kind === 'daily'
-        ? this.store.recordDaily(this.mode.daily.number, this.mode.daily.key, replay)
-        : this.store.recordRun(replay, new Date());
+    const m = this.mode;
+    let newBest: boolean;
+    if (m.kind === 'daily') newBest = this.store.recordDaily(m.daily.number, m.daily.key, replay);
+    else if (m.kind === 'arcade') {
+      // Only named mixes keep bests; Custom is practice.
+      const mix = mixFor(m.mods);
+      newBest = mix !== 'custom' && this.store.recordArcadeRun(mix, replay, new Date());
+    } else newBest = this.store.recordRun(replay, new Date());
     this.el.best.classList.remove('beaten');
     this.el.best.textContent = String(this.currentBest());
     this.lastOver = { state, newBest, previousBest, replay };
@@ -502,6 +523,14 @@ export class App {
         'div',
         { class: 'menu-buttons' },
         h('button', { class: 'btn', type: 'button', onclick: () => this.showPicker() }, 'Play'),
+        arcadeEnabled()
+          ? h(
+              'button',
+              { class: 'btn arcade', type: 'button', onclick: () => this.showArcade() },
+              h('span', {}, 'Arcade'),
+              h('span', { class: 'btn-sub' }, 'Power-ups, dash, maze, fog, portals'),
+            )
+          : null,
         h(
           'button',
           {
@@ -571,6 +600,105 @@ export class App {
     (panel.querySelector(`.preset-${last}`) as HTMLButtonElement | null)?.focus({
       preventScroll: true,
     });
+  }
+
+  /**
+   * Arcade: the named mixes (with their bests at the chosen speed) and a
+   * Custom set of switches. Switches for features that aren't built yet are
+   * greyed out, and so are the mixes that need them.
+   */
+  private showArcade(): void {
+    this.setScreen('arcade');
+    let preset = this.store.settings.lastPreset;
+    const list = h('div', { class: 'preset-list' });
+    const play = (features: Iterable<FeatureId>) =>
+      this.startRun({ kind: 'arcade', preset, mods: modsFor(features) });
+    const draw = () => {
+      const cards = MIXES.map((mix) => {
+        const ready = mixReady(mix);
+        const best = this.store.arcadeBest(mix.id, preset);
+        const needs = mix.features.filter((f) => !BUILT.has(f));
+        return h(
+          'button',
+          {
+            class: `preset-card mix-card mix-${mix.id}`,
+            type: 'button',
+            disabled: !ready,
+            'aria-label': `${mix.label}. ${mix.blurb}. Best ${best}`,
+            onclick: () => play(mix.features),
+          },
+          h('span', { class: 'preset-name' }, mix.label.toUpperCase()),
+          h('span', { class: 'preset-blurb' }, mix.blurb),
+          h(
+            'span',
+            { class: 'preset-best' },
+            ready
+              ? `BEST ${best}`
+              : `SOON: ${needs.map((f) => FEATURES.find((x) => x.id === f)?.label ?? f).join(', ')}`,
+          ),
+        );
+      });
+      const switches = FEATURES.map((f) => {
+        const built = BUILT.has(f.id);
+        const on = this.customFeatures.has(f.id);
+        return h(
+          'button',
+          {
+            class: `switch${on ? ' on' : ''}`,
+            type: 'button',
+            role: 'switch',
+            'aria-checked': String(on),
+            disabled: !built,
+            onclick: () => {
+              if (on) this.customFeatures.delete(f.id);
+              else this.customFeatures.add(f.id);
+              draw();
+            },
+          },
+          h('span', { class: 'switch-name' }, f.label),
+          h('span', { class: 'switch-line' }, built ? f.line : 'Coming soon'),
+        );
+      });
+      const chosen = [...this.customFeatures].filter((f) => BUILT.has(f));
+      const named = mixFor(modsFor(chosen));
+      list.replaceChildren(
+        ...cards,
+        h(
+          'div',
+          { class: 'custom-card' },
+          h('span', { class: 'preset-name' }, 'CUSTOM'),
+          h(
+            'span',
+            { class: 'preset-blurb' },
+            named === 'custom'
+              ? 'Practice: no bests, but you can share it'
+              : `Same as ${mixLabel(named)}, so it counts for its best`,
+          ),
+          h('div', { class: 'switches' }, ...switches),
+          h('button', { class: 'btn', type: 'button', onclick: () => play(chosen) }, 'Play custom'),
+        ),
+      );
+    };
+    draw();
+    this.menu(
+      h('h2', {}, 'ARCADE'),
+      setting(
+        'Speed',
+        PRESET_ORDER.map((id) => [id, PRESETS[id].label] as [PresetId, string]),
+        preset,
+        (v) => {
+          preset = v;
+          this.store.updateSettings({ lastPreset: v });
+          draw();
+        },
+      ),
+      list,
+      h(
+        'button',
+        { class: 'btn secondary', type: 'button', onclick: () => this.showTitle() },
+        'Back',
+      ),
+    );
   }
 
   private showSettings(): void {
@@ -682,10 +810,35 @@ export class App {
           ),
         )
       : [h('li', { class: 'dim small empty' }, 'No dailies played yet')];
+    const arcadeRows = MIXES.flatMap((mix) =>
+      PRESET_ORDER.filter((id) => this.store.arcadeBest(mix.id, id) > 0).map((id) =>
+        h(
+          'li',
+          {},
+          h('span', {}, `${mix.label} · ${PRESETS[id].label}`),
+          h('span', { class: 'num' }, String(this.store.arcadeBest(mix.id, id))),
+          watchBtn(this.store.arcadeBestReplay(mix.id, id)),
+        ),
+      ),
+    );
+    const arcadeSection =
+      arcadeEnabled() || arcadeRows.length > 0
+        ? [
+            h('h3', {}, 'Arcade'),
+            h(
+              'ul',
+              { class: 'score-list' },
+              ...(arcadeRows.length
+                ? arcadeRows
+                : [h('li', { class: 'dim small empty' }, 'No Arcade bests yet')]),
+            ),
+          ]
+        : [];
     this.menu(
       h('h2', {}, 'BEST RUNS'),
       h('h3', {}, 'Classic'),
       h('ul', { class: 'score-list' }, ...presetRows),
+      ...arcadeSection,
       h('h3', {}, 'Daily'),
       h('ul', { class: 'score-list scroll' }, ...dailyRows),
       h(
@@ -766,6 +919,8 @@ export class App {
           `${tries(entry.attempts)} · next in ${formatCountdown(msUntilNextDay(new Date()))}`,
         ),
       );
+    } else if (this.mode.kind === 'arcade' && mixFor(this.mode.mods) === 'custom') {
+      lines.push(h('p', { class: 'stat-line dim' }, 'Custom mix: practice, no best'));
     } else {
       lines.push(
         h(
@@ -1005,10 +1160,7 @@ export class App {
   private newSessionHud(): void {
     this.el.best.textContent = String(this.currentBest());
     this.el.best.classList.remove('beaten');
-    this.el.modeLabel.textContent =
-      this.mode.kind === 'daily'
-        ? `DAILY #${this.mode.daily.number}`
-        : PRESETS[this.mode.preset].label.toUpperCase();
+    this.el.modeLabel.textContent = this.modeLabel(false);
   }
 
   // ---------- watch AI ----------
@@ -1167,13 +1319,12 @@ export class App {
 
   /** The run behind a replay, with the mode it was played in. */
   private runFor(replay: Replay): SharedRun {
-    return {
-      replay,
-      mode:
-        this.mode.kind === 'daily'
-          ? { kind: 'daily', dayKey: this.mode.daily.key }
-          : { kind: 'classic' },
-    };
+    const m = this.mode;
+    if (m.kind === 'daily') return { replay, mode: { kind: 'daily', dayKey: m.daily.key } };
+    if (m.kind === 'arcade' && replay.config.mods) {
+      return { replay, mode: { kind: 'arcade', mix: mixFor(replay.config.mods) } };
+    }
+    return { replay, mode: { kind: 'classic' } };
   }
 
   private runTitle(run: SharedRun): string {
@@ -1182,6 +1333,10 @@ export class App {
     }
     if (run.mode.kind === 'daily')
       return `Snacks Daily #${dayNumber(run.mode.dayKey)} · ${run.replay.score}`;
+    if (run.mode.kind === 'arcade') {
+      const speed = PRESETS[run.replay.config.preset].label;
+      return `Snacks Arcade ${mixLabel(run.mode.mix)} ${speed} · ${run.replay.score}`;
+    }
     return `Snacks ${PRESETS[run.replay.config.preset].label} · ${run.replay.score}`;
   }
 
@@ -1208,7 +1363,12 @@ export class App {
     const name = () => {
       const c = run.replay.config;
       const when = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
-      const tag = run.mode.kind === 'daily' ? `daily-${run.mode.dayKey}` : c.preset;
+      const tag =
+        run.mode.kind === 'daily'
+          ? `daily-${run.mode.dayKey}`
+          : run.mode.kind === 'arcade'
+            ? `arcade-${run.mode.mix}-${c.preset}`
+            : c.preset;
       return `snacks-${tag}-${run.replay.score}-${when}.json`;
     };
     return h(
@@ -1306,7 +1466,12 @@ export class App {
           {
             class: playable ? 'btn secondary' : 'btn',
             type: 'button',
-            onclick: () => this.startRun({ kind: 'classic', preset: c.preset, seed: c.seed }),
+            onclick: () =>
+              this.startRun(
+                c.mods
+                  ? { kind: 'arcade', preset: c.preset, mods: c.mods, seed: c.seed }
+                  : { kind: 'classic', preset: c.preset, seed: c.seed },
+              ),
           },
           'Play this seed',
         ),
