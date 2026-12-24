@@ -38,15 +38,32 @@ try {
   const { replay, mode } = run;
   if (args.includes('--json')) console.log(JSON.stringify(run, null, 2));
   const c = replay.config;
-  console.log(
-    `${mode.kind === 'daily' ? `daily ${mode.dayKey}` : mode.kind === 'ai' ? `ai ${mode.agentId}` : 'classic'} · ${c.preset} · ${c.width}x${c.height} · seed ${c.seed}`,
-  );
+  const kind =
+    mode.kind === 'daily'
+      ? `daily ${mode.dayKey}`
+      : mode.kind === 'ai'
+        ? `ai ${mode.agentId}`
+        : mode.kind === 'arcade'
+          ? `arcade ${mode.mix}`
+          : c.mods
+            ? 'arcade'
+            : 'classic';
+  console.log(`${kind} · ${c.preset} · ${c.width}x${c.height} · seed ${c.seed}`);
+  if (c.mods) {
+    const on = ['powerups', 'dash', 'maze', 'fog', 'portals'].filter((k) => c.mods[k]);
+    console.log(`arcade rules v${c.mods.v}: ${on.length ? on.join(', ') : 'no features'}`);
+  }
   console.log(
     `recorded: score ${replay.score}, ${replay.ticks} ticks, ${replay.status}, ${replay.inputs.length} inputs, engine v${replay.engine}`,
   );
   if (replay.engine !== engine.ENGINE_VERSION) {
     console.log(
       `cannot replay: made with engine v${replay.engine}, this checkout is v${engine.ENGINE_VERSION}`,
+    );
+    process.exitCode = 1;
+  } else if (c.mods && c.mods.v !== engine.ARCADE_RULES) {
+    console.log(
+      `cannot replay: made with Arcade rules v${c.mods.v}, this checkout is v${engine.ARCADE_RULES}`,
     );
     process.exitCode = 1;
   } else {

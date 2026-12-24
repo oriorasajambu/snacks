@@ -3,6 +3,7 @@
 A pixel-art snake game for the browser, playable offline as an installable app.
 
 - Classic mode with three speed presets (Chill, Normal, Frenzy).
+- Arcade: power-ups, dash, a maze, fog and portals, in four named mixes or any mix of your own. The rules, with every number and the order of a tick, are in [docs/arcade-rules.md](docs/arcade-rules.md).
 - A daily challenge: the same board for everyone, resetting at midnight UTC.
 - Every run is saved as a seed plus inputs, so it can be replayed exactly.
 
