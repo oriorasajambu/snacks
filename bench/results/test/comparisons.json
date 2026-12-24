@@ -1,0 +1,1415 @@
+{
+  "schema": "snacks-bench-comparisons/v1",
+  "bench": 1,
+  "engine": 1,
+  "set": "test",
+  "boards": [
+    {
+      "board": "20x20",
+      "pairs": [
+        {
+          "a": "hamiltonian@1",
+          "b": "survival@1",
+          "games": 1000,
+          "fill": {
+            "paired": {
+              "mean": 0.023733,
+              "lo": 0.019179,
+              "hi": 0.028866
+            },
+            "unpaired": {
+              "mean": 0.023733,
+              "lo": 0.019212,
+              "hi": 0.028733
+            },
+            "verdict": "beats"
+          },
+          "speed": {
+            "games": 61,
+            "paired": {
+              "mean": -36.570054,
+              "lo": -37.92625,
+              "hi": -35.223273
+            },
+            "verdict": "loses"
+          },
+          "verdict": "beats"
+        },
+        {
+          "a": "hamiltonian@1",
+          "b": "greedy-bfs@1",
+          "games": 1000,
+          "fill": {
+            "paired": {
+              "mean": 0.85073,
+              "lo": 0.848128,
+              "hi": 0.85332
+            },
+            "unpaired": {
+              "mean": 0.85073,
+              "lo": 0.848101,
+              "hi": 0.853307
+            },
+            "verdict": "beats"
+          },
+          "speed": {
+            "games": 0,
+            "paired": {
+              "mean": 0,
+              "lo": 0,
+              "hi": 0
+            },
+            "verdict": "ties"
+          },
+          "verdict": "beats"
+        },
+        {
+          "a": "hamiltonian@1",
+          "b": "random-safe@1",
+          "games": 1000,
+          "fill": {
+            "paired": {
+              "mean": 0.995189,
+              "lo": 0.994902,
+              "hi": 0.995474
+            },
+            "unpaired": {
+              "mean": 0.995189,
+              "lo": 0.994904,
+              "hi": 0.995476
+            },
+            "verdict": "beats"
+          },
+          "speed": {
+            "games": 0,
+            "paired": {
+              "mean": 0,
+              "lo": 0,
+              "hi": 0
+            },
+            "verdict": "ties"
+          },
+          "verdict": "beats"
+        },
+        {
+          "a": "hamiltonian@1",
+          "b": "random@1",
+          "games": 1000,
+          "fill": {
+            "paired": {
+              "mean": 0.999703,
+              "lo": 0.999647,
+              "hi": 0.999756
+            },
+            "unpaired": {
+              "mean": 0.999703,
+              "lo": 0.999647,
+              "hi": 0.999756
+            },
+            "verdict": "beats"
+          },
+          "speed": {
+            "games": 0,
+            "paired": {
+              "mean": 0,
+              "lo": 0,
+              "hi": 0
+            },
+            "verdict": "ties"
+          },
+          "verdict": "beats"
+        },
+        {
+          "a": "survival@1",
+          "b": "hamiltonian@1",
+          "games": 1000,
+          "fill": {
+            "paired": {
+              "mean": -0.023733,
+              "lo": -0.028877,
+              "hi": -0.019191
+            },
+            "unpaired": {
+              "mean": -0.023733,
+              "lo": -0.028708,
+              "hi": -0.019277
+            },
+            "verdict": "loses"
+          },
+          "speed": {
+            "games": 61,
+            "paired": {
+              "mean": 36.570054,
+              "lo": 35.207953,
+              "hi": 37.870091
+            },
+            "verdict": "beats"
+          },
+          "verdict": "loses"
+        },
+        {
+          "a": "survival@1",
+          "b": "greedy-bfs@1",
+          "games": 1000,
+          "fill": {
+            "paired": {
+              "mean": 0.826997,
+              "lo": 0.82138,
+              "hi": 0.832123
+            },
+            "unpaired": {
+              "mean": 0.826997,
+              "lo": 0.82136,
+              "hi": 0.832242
+            },
+            "verdict": "beats"
+          },
+          "speed": null,
+          "verdict": "beats"
+        },
+        {
+          "a": "survival@1",
+          "b": "random-safe@1",
+          "games": 1000,
+          "fill": {
+            "paired": {
+              "mean": 0.971456,
+              "lo": 0.966327,
+              "hi": 0.975884
+            },
+            "unpaired": {
+              "mean": 0.971456,
+              "lo": 0.966451,
+              "hi": 0.97599
+            },
+            "verdict": "beats"
+          },
+          "speed": null,
+          "verdict": "beats"
+        },
+        {
+          "a": "survival@1",
+          "b": "random@1",
+          "games": 1000,
+          "fill": {
+            "paired": {
+              "mean": 0.97597,
+              "lo": 0.970912,
+              "hi": 0.980406
+            },
+            "unpaired": {
+              "mean": 0.97597,
+              "lo": 0.970869,
+              "hi": 0.980461
+            },
+            "verdict": "beats"
+          },
+          "speed": null,
+          "verdict": "beats"
+        },
+        {
+          "a": "greedy-bfs@1",
+          "b": "hamiltonian@1",
+          "games": 1000,
+          "fill": {
+            "paired": {
+              "mean": -0.85073,
+              "lo": -0.853338,
+              "hi": -0.848108
+            },
+            "unpaired": {
+              "mean": -0.85073,
+              "lo": -0.85334,
+              "hi": -0.848101
+            },
+            "verdict": "loses"
+          },
+          "speed": {
+            "games": 0,
+            "paired": {
+              "mean": 0,
+              "lo": 0,
+              "hi": 0
+            },
+            "verdict": "ties"
+          },
+          "verdict": "loses"
+        },
+        {
+          "a": "greedy-bfs@1",
+          "b": "survival@1",
+          "games": 1000,
+          "fill": {
+            "paired": {
+              "mean": -0.826997,
+              "lo": -0.832141,
+              "hi": -0.821348
+            },
+            "unpaired": {
+              "mean": -0.826997,
+              "lo": -0.832244,
+              "hi": -0.821418
+            },
+            "verdict": "loses"
+          },
+          "speed": null,
+          "verdict": "loses"
+        },
+        {
+          "a": "greedy-bfs@1",
+          "b": "random-safe@1",
+          "games": 1000,
+          "fill": {
+            "paired": {
+              "mean": 0.144458,
+              "lo": 0.141814,
+              "hi": 0.147123
+            },
+            "unpaired": {
+              "mean": 0.144458,
+              "lo": 0.141766,
+              "hi": 0.147058
+            },
+            "verdict": "beats"
+          },
+          "speed": null,
+          "verdict": "beats"
+        },
+        {
+          "a": "greedy-bfs@1",
+          "b": "random@1",
+          "games": 1000,
+          "fill": {
+            "paired": {
+              "mean": 0.148972,
+              "lo": 0.146375,
+              "hi": 0.151529
+            },
+            "unpaired": {
+              "mean": 0.148972,
+              "lo": 0.14631,
+              "hi": 0.151668
+            },
+            "verdict": "beats"
+          },
+          "speed": null,
+          "verdict": "beats"
+        },
+        {
+          "a": "random-safe@1",
+          "b": "hamiltonian@1",
+          "games": 1000,
+          "fill": {
+            "paired": {
+              "mean": -0.995189,
+              "lo": -0.995474,
+              "hi": -0.994897
+            },
+            "unpaired": {
+              "mean": -0.995189,
+              "lo": -0.995474,
+              "hi": -0.994899
+            },
+            "verdict": "loses"
+          },
+          "speed": {
+            "games": 0,
+            "paired": {
+              "mean": 0,
+              "lo": 0,
+              "hi": 0
+            },
+            "verdict": "ties"
+          },
+          "verdict": "loses"
+        },
+        {
+          "a": "random-safe@1",
+          "b": "survival@1",
+          "games": 1000,
+          "fill": {
+            "paired": {
+              "mean": -0.971456,
+              "lo": -0.975887,
+              "hi": -0.966413
+            },
+            "unpaired": {
+              "mean": -0.971456,
+              "lo": -0.975937,
+              "hi": -0.966373
+            },
+            "verdict": "loses"
+          },
+          "speed": null,
+          "verdict": "loses"
+        },
+        {
+          "a": "random-safe@1",
+          "b": "greedy-bfs@1",
+          "games": 1000,
+          "fill": {
+            "paired": {
+              "mean": -0.144458,
+              "lo": -0.147038,
+              "hi": -0.141859
+            },
+            "unpaired": {
+              "mean": -0.144458,
+              "lo": -0.14704,
+              "hi": -0.141887
+            },
+            "verdict": "loses"
+          },
+          "speed": null,
+          "verdict": "loses"
+        },
+        {
+          "a": "random-safe@1",
+          "b": "random@1",
+          "games": 1000,
+          "fill": {
+            "paired": {
+              "mean": 0.004514,
+              "lo": 0.004219,
+              "hi": 0.004804
+            },
+            "unpaired": {
+              "mean": 0.004514,
+              "lo": 0.004224,
+              "hi": 0.004809
+            },
+            "verdict": "beats"
+          },
+          "speed": null,
+          "verdict": "beats"
+        },
+        {
+          "a": "random@1",
+          "b": "hamiltonian@1",
+          "games": 1000,
+          "fill": {
+            "paired": {
+              "mean": -0.999703,
+              "lo": -0.999756,
+              "hi": -0.999647
+            },
+            "unpaired": {
+              "mean": -0.999703,
+              "lo": -0.999756,
+              "hi": -0.999647
+            },
+            "verdict": "loses"
+          },
+          "speed": {
+            "games": 0,
+            "paired": {
+              "mean": 0,
+              "lo": 0,
+              "hi": 0
+            },
+            "verdict": "ties"
+          },
+          "verdict": "loses"
+        },
+        {
+          "a": "random@1",
+          "b": "survival@1",
+          "games": 1000,
+          "fill": {
+            "paired": {
+              "mean": -0.97597,
+              "lo": -0.980408,
+              "hi": -0.97102
+            },
+            "unpaired": {
+              "mean": -0.97597,
+              "lo": -0.980393,
+              "hi": -0.970841
+            },
+            "verdict": "loses"
+          },
+          "speed": null,
+          "verdict": "loses"
+        },
+        {
+          "a": "random@1",
+          "b": "greedy-bfs@1",
+          "games": 1000,
+          "fill": {
+            "paired": {
+              "mean": -0.148972,
+              "lo": -0.15161,
+              "hi": -0.14633
+            },
+            "unpaired": {
+              "mean": -0.148972,
+              "lo": -0.151539,
+              "hi": -0.146345
+            },
+            "verdict": "loses"
+          },
+          "speed": null,
+          "verdict": "loses"
+        },
+        {
+          "a": "random@1",
+          "b": "random-safe@1",
+          "games": 1000,
+          "fill": {
+            "paired": {
+              "mean": -0.004514,
+              "lo": -0.004809,
+              "hi": -0.004217
+            },
+            "unpaired": {
+              "mean": -0.004514,
+              "lo": -0.004804,
+              "hi": -0.004222
+            },
+            "verdict": "loses"
+          },
+          "speed": null,
+          "verdict": "loses"
+        }
+      ]
+    },
+    {
+      "board": "10x10",
+      "pairs": [
+        {
+          "a": "hamiltonian@1",
+          "b": "survival@1",
+          "games": 500,
+          "fill": {
+            "paired": {
+              "mean": 0.039113,
+              "lo": 0.030639,
+              "hi": 0.048722
+            },
+            "unpaired": {
+              "mean": 0.039113,
+              "lo": 0.030536,
+              "hi": 0.048722
+            },
+            "verdict": "beats"
+          },
+          "speed": {
+            "games": 173,
+            "paired": {
+              "mean": -7.275967,
+              "lo": -7.653894,
+              "hi": -6.900959
+            },
+            "verdict": "loses"
+          },
+          "verdict": "beats"
+        },
+        {
+          "a": "hamiltonian@1",
+          "b": "greedy-bfs@1",
+          "games": 500,
+          "fill": {
+            "paired": {
+              "mean": 0.714763,
+              "lo": 0.708,
+              "hi": 0.721485
+            },
+            "unpaired": {
+              "mean": 0.714763,
+              "lo": 0.708082,
+              "hi": 0.721546
+            },
+            "verdict": "beats"
+          },
+          "speed": {
+            "games": 0,
+            "paired": {
+              "mean": 0,
+              "lo": 0,
+              "hi": 0
+            },
+            "verdict": "ties"
+          },
+          "verdict": "beats"
+        },
+        {
+          "a": "hamiltonian@1",
+          "b": "random-safe@1",
+          "games": 500,
+          "fill": {
+            "paired": {
+              "mean": 0.974969,
+              "lo": 0.973052,
+              "hi": 0.976887
+            },
+            "unpaired": {
+              "mean": 0.974969,
+              "lo": 0.973052,
+              "hi": 0.976887
+            },
+            "verdict": "beats"
+          },
+          "speed": {
+            "games": 0,
+            "paired": {
+              "mean": 0,
+              "lo": 0,
+              "hi": 0
+            },
+            "verdict": "ties"
+          },
+          "verdict": "beats"
+        },
+        {
+          "a": "hamiltonian@1",
+          "b": "random@1",
+          "games": 500,
+          "fill": {
+            "paired": {
+              "mean": 0.998227,
+              "lo": 0.997814,
+              "hi": 0.998619
+            },
+            "unpaired": {
+              "mean": 0.998227,
+              "lo": 0.997794,
+              "hi": 0.998619
+            },
+            "verdict": "beats"
+          },
+          "speed": {
+            "games": 0,
+            "paired": {
+              "mean": 0,
+              "lo": 0,
+              "hi": 0
+            },
+            "verdict": "ties"
+          },
+          "verdict": "beats"
+        },
+        {
+          "a": "survival@1",
+          "b": "hamiltonian@1",
+          "games": 500,
+          "fill": {
+            "paired": {
+              "mean": -0.039113,
+              "lo": -0.048887,
+              "hi": -0.030557
+            },
+            "unpaired": {
+              "mean": -0.039113,
+              "lo": -0.048557,
+              "hi": -0.030619
+            },
+            "verdict": "loses"
+          },
+          "speed": {
+            "games": 173,
+            "paired": {
+              "mean": 7.275967,
+              "lo": 6.900244,
+              "hi": 7.657351
+            },
+            "verdict": "beats"
+          },
+          "verdict": "loses"
+        },
+        {
+          "a": "survival@1",
+          "b": "greedy-bfs@1",
+          "games": 500,
+          "fill": {
+            "paired": {
+              "mean": 0.675649,
+              "lo": 0.664144,
+              "hi": 0.686598
+            },
+            "unpaired": {
+              "mean": 0.675649,
+              "lo": 0.664144,
+              "hi": 0.686845
+            },
+            "verdict": "beats"
+          },
+          "speed": null,
+          "verdict": "beats"
+        },
+        {
+          "a": "survival@1",
+          "b": "random-safe@1",
+          "games": 500,
+          "fill": {
+            "paired": {
+              "mean": 0.935856,
+              "lo": 0.926433,
+              "hi": 0.944701
+            },
+            "unpaired": {
+              "mean": 0.935856,
+              "lo": 0.926082,
+              "hi": 0.944639
+            },
+            "verdict": "beats"
+          },
+          "speed": null,
+          "verdict": "beats"
+        },
+        {
+          "a": "survival@1",
+          "b": "random@1",
+          "games": 500,
+          "fill": {
+            "paired": {
+              "mean": 0.959113,
+              "lo": 0.949588,
+              "hi": 0.967567
+            },
+            "unpaired": {
+              "mean": 0.959113,
+              "lo": 0.949402,
+              "hi": 0.967464
+            },
+            "verdict": "beats"
+          },
+          "speed": null,
+          "verdict": "beats"
+        },
+        {
+          "a": "greedy-bfs@1",
+          "b": "hamiltonian@1",
+          "games": 500,
+          "fill": {
+            "paired": {
+              "mean": -0.714763,
+              "lo": -0.721526,
+              "hi": -0.707959
+            },
+            "unpaired": {
+              "mean": -0.714763,
+              "lo": -0.721546,
+              "hi": -0.707938
+            },
+            "verdict": "loses"
+          },
+          "speed": {
+            "games": 0,
+            "paired": {
+              "mean": 0,
+              "lo": 0,
+              "hi": 0
+            },
+            "verdict": "ties"
+          },
+          "verdict": "loses"
+        },
+        {
+          "a": "greedy-bfs@1",
+          "b": "survival@1",
+          "games": 500,
+          "fill": {
+            "paired": {
+              "mean": -0.675649,
+              "lo": -0.686825,
+              "hi": -0.664124
+            },
+            "unpaired": {
+              "mean": -0.675649,
+              "lo": -0.686907,
+              "hi": -0.663835
+            },
+            "verdict": "loses"
+          },
+          "speed": null,
+          "verdict": "loses"
+        },
+        {
+          "a": "greedy-bfs@1",
+          "b": "random-safe@1",
+          "games": 500,
+          "fill": {
+            "paired": {
+              "mean": 0.260206,
+              "lo": 0.25332,
+              "hi": 0.26732
+            },
+            "unpaired": {
+              "mean": 0.260206,
+              "lo": 0.253134,
+              "hi": 0.267052
+            },
+            "verdict": "beats"
+          },
+          "speed": null,
+          "verdict": "beats"
+        },
+        {
+          "a": "greedy-bfs@1",
+          "b": "random@1",
+          "games": 500,
+          "fill": {
+            "paired": {
+              "mean": 0.283464,
+              "lo": 0.276866,
+              "hi": 0.290021
+            },
+            "unpaired": {
+              "mean": 0.283464,
+              "lo": 0.276701,
+              "hi": 0.290227
+            },
+            "verdict": "beats"
+          },
+          "speed": null,
+          "verdict": "beats"
+        },
+        {
+          "a": "random-safe@1",
+          "b": "hamiltonian@1",
+          "games": 500,
+          "fill": {
+            "paired": {
+              "mean": -0.974969,
+              "lo": -0.976866,
+              "hi": -0.97301
+            },
+            "unpaired": {
+              "mean": -0.974969,
+              "lo": -0.976866,
+              "hi": -0.97299
+            },
+            "verdict": "loses"
+          },
+          "speed": {
+            "games": 0,
+            "paired": {
+              "mean": 0,
+              "lo": 0,
+              "hi": 0
+            },
+            "verdict": "ties"
+          },
+          "verdict": "loses"
+        },
+        {
+          "a": "random-safe@1",
+          "b": "survival@1",
+          "games": 500,
+          "fill": {
+            "paired": {
+              "mean": -0.935856,
+              "lo": -0.944639,
+              "hi": -0.926268
+            },
+            "unpaired": {
+              "mean": -0.935856,
+              "lo": -0.944722,
+              "hi": -0.926392
+            },
+            "verdict": "loses"
+          },
+          "speed": null,
+          "verdict": "loses"
+        },
+        {
+          "a": "random-safe@1",
+          "b": "greedy-bfs@1",
+          "games": 500,
+          "fill": {
+            "paired": {
+              "mean": -0.260206,
+              "lo": -0.267216,
+              "hi": -0.253258
+            },
+            "unpaired": {
+              "mean": -0.260206,
+              "lo": -0.267258,
+              "hi": -0.253237
+            },
+            "verdict": "loses"
+          },
+          "speed": null,
+          "verdict": "loses"
+        },
+        {
+          "a": "random-safe@1",
+          "b": "random@1",
+          "games": 500,
+          "fill": {
+            "paired": {
+              "mean": 0.023258,
+              "lo": 0.021299,
+              "hi": 0.025175
+            },
+            "unpaired": {
+              "mean": 0.023258,
+              "lo": 0.021299,
+              "hi": 0.025258
+            },
+            "verdict": "beats"
+          },
+          "speed": null,
+          "verdict": "beats"
+        },
+        {
+          "a": "random@1",
+          "b": "hamiltonian@1",
+          "games": 500,
+          "fill": {
+            "paired": {
+              "mean": -0.998227,
+              "lo": -0.998619,
+              "hi": -0.997794
+            },
+            "unpaired": {
+              "mean": -0.998227,
+              "lo": -0.998619,
+              "hi": -0.997814
+            },
+            "verdict": "loses"
+          },
+          "speed": {
+            "games": 0,
+            "paired": {
+              "mean": 0,
+              "lo": 0,
+              "hi": 0
+            },
+            "verdict": "ties"
+          },
+          "verdict": "loses"
+        },
+        {
+          "a": "random@1",
+          "b": "survival@1",
+          "games": 500,
+          "fill": {
+            "paired": {
+              "mean": -0.959113,
+              "lo": -0.967773,
+              "hi": -0.949505
+            },
+            "unpaired": {
+              "mean": -0.959113,
+              "lo": -0.967773,
+              "hi": -0.949402
+            },
+            "verdict": "loses"
+          },
+          "speed": null,
+          "verdict": "loses"
+        },
+        {
+          "a": "random@1",
+          "b": "greedy-bfs@1",
+          "games": 500,
+          "fill": {
+            "paired": {
+              "mean": -0.283464,
+              "lo": -0.290247,
+              "hi": -0.27668
+            },
+            "unpaired": {
+              "mean": -0.283464,
+              "lo": -0.290206,
+              "hi": -0.276742
+            },
+            "verdict": "loses"
+          },
+          "speed": null,
+          "verdict": "loses"
+        },
+        {
+          "a": "random@1",
+          "b": "random-safe@1",
+          "games": 500,
+          "fill": {
+            "paired": {
+              "mean": -0.023258,
+              "lo": -0.025216,
+              "hi": -0.02132
+            },
+            "unpaired": {
+              "mean": -0.023258,
+              "lo": -0.025216,
+              "hi": -0.02132
+            },
+            "verdict": "loses"
+          },
+          "speed": null,
+          "verdict": "loses"
+        }
+      ]
+    },
+    {
+      "board": "30x30",
+      "pairs": [
+        {
+          "a": "hamiltonian@1",
+          "b": "survival@1",
+          "games": 200,
+          "fill": {
+            "paired": {
+              "mean": 0.027246,
+              "lo": 0.016667,
+              "hi": 0.039944
+            },
+            "unpaired": {
+              "mean": 0.027246,
+              "lo": 0.016717,
+              "hi": 0.039576
+            },
+            "verdict": "beats"
+          },
+          "speed": {
+            "games": 6,
+            "paired": {
+              "mean": -87.236158,
+              "lo": -92.257897,
+              "hi": -82.461167
+            },
+            "verdict": "loses"
+          },
+          "verdict": "beats"
+        },
+        {
+          "a": "hamiltonian@1",
+          "b": "greedy-bfs@1",
+          "games": 200,
+          "fill": {
+            "paired": {
+              "mean": 0.897453,
+              "lo": 0.893188,
+              "hi": 0.901745
+            },
+            "unpaired": {
+              "mean": 0.897453,
+              "lo": 0.893239,
+              "hi": 0.901745
+            },
+            "verdict": "beats"
+          },
+          "speed": {
+            "games": 0,
+            "paired": {
+              "mean": 0,
+              "lo": 0,
+              "hi": 0
+            },
+            "verdict": "ties"
+          },
+          "verdict": "beats"
+        },
+        {
+          "a": "hamiltonian@1",
+          "b": "random-safe@1",
+          "games": 200,
+          "fill": {
+            "paired": {
+              "mean": 0.997977,
+              "lo": 0.997703,
+              "hi": 0.998244
+            },
+            "unpaired": {
+              "mean": 0.997977,
+              "lo": 0.997703,
+              "hi": 0.998233
+            },
+            "verdict": "beats"
+          },
+          "speed": {
+            "games": 0,
+            "paired": {
+              "mean": 0,
+              "lo": 0,
+              "hi": 0
+            },
+            "verdict": "ties"
+          },
+          "verdict": "beats"
+        },
+        {
+          "a": "hamiltonian@1",
+          "b": "random@1",
+          "games": 200,
+          "fill": {
+            "paired": {
+              "mean": 0.999799,
+              "lo": 0.999727,
+              "hi": 0.999866
+            },
+            "unpaired": {
+              "mean": 0.999799,
+              "lo": 0.999721,
+              "hi": 0.999866
+            },
+            "verdict": "beats"
+          },
+          "speed": {
+            "games": 0,
+            "paired": {
+              "mean": 0,
+              "lo": 0,
+              "hi": 0
+            },
+            "verdict": "ties"
+          },
+          "verdict": "beats"
+        },
+        {
+          "a": "survival@1",
+          "b": "hamiltonian@1",
+          "games": 200,
+          "fill": {
+            "paired": {
+              "mean": -0.027246,
+              "lo": -0.039838,
+              "hi": -0.016572
+            },
+            "unpaired": {
+              "mean": -0.027246,
+              "lo": -0.04005,
+              "hi": -0.016566
+            },
+            "verdict": "loses"
+          },
+          "speed": {
+            "games": 6,
+            "paired": {
+              "mean": 87.236158,
+              "lo": 82.461167,
+              "hi": 92.257897
+            },
+            "verdict": "beats"
+          },
+          "verdict": "loses"
+        },
+        {
+          "a": "survival@1",
+          "b": "greedy-bfs@1",
+          "games": 200,
+          "fill": {
+            "paired": {
+              "mean": 0.870206,
+              "lo": 0.856644,
+              "hi": 0.881867
+            },
+            "unpaired": {
+              "mean": 0.870206,
+              "lo": 0.857085,
+              "hi": 0.881812
+            },
+            "verdict": "beats"
+          },
+          "speed": null,
+          "verdict": "beats"
+        },
+        {
+          "a": "survival@1",
+          "b": "random-safe@1",
+          "games": 200,
+          "fill": {
+            "paired": {
+              "mean": 0.97073,
+              "lo": 0.957904,
+              "hi": 0.981076
+            },
+            "unpaired": {
+              "mean": 0.97073,
+              "lo": 0.957882,
+              "hi": 0.981249
+            },
+            "verdict": "beats"
+          },
+          "speed": null,
+          "verdict": "beats"
+        },
+        {
+          "a": "survival@1",
+          "b": "random@1",
+          "games": 200,
+          "fill": {
+            "paired": {
+              "mean": 0.972553,
+              "lo": 0.959838,
+              "hi": 0.983311
+            },
+            "unpaired": {
+              "mean": 0.972553,
+              "lo": 0.959671,
+              "hi": 0.983244
+            },
+            "verdict": "beats"
+          },
+          "speed": null,
+          "verdict": "beats"
+        },
+        {
+          "a": "greedy-bfs@1",
+          "b": "hamiltonian@1",
+          "games": 200,
+          "fill": {
+            "paired": {
+              "mean": -0.897453,
+              "lo": -0.901722,
+              "hi": -0.893322
+            },
+            "unpaired": {
+              "mean": -0.897453,
+              "lo": -0.901689,
+              "hi": -0.893222
+            },
+            "verdict": "loses"
+          },
+          "speed": {
+            "games": 0,
+            "paired": {
+              "mean": 0,
+              "lo": 0,
+              "hi": 0
+            },
+            "verdict": "ties"
+          },
+          "verdict": "loses"
+        },
+        {
+          "a": "greedy-bfs@1",
+          "b": "survival@1",
+          "games": 200,
+          "fill": {
+            "paired": {
+              "mean": -0.870206,
+              "lo": -0.882196,
+              "hi": -0.856232
+            },
+            "unpaired": {
+              "mean": -0.870206,
+              "lo": -0.8818,
+              "hi": -0.856906
+            },
+            "verdict": "loses"
+          },
+          "speed": null,
+          "verdict": "loses"
+        },
+        {
+          "a": "greedy-bfs@1",
+          "b": "random-safe@1",
+          "games": 200,
+          "fill": {
+            "paired": {
+              "mean": 0.100524,
+              "lo": 0.096299,
+              "hi": 0.104666
+            },
+            "unpaired": {
+              "mean": 0.100524,
+              "lo": 0.096254,
+              "hi": 0.104755
+            },
+            "verdict": "beats"
+          },
+          "speed": null,
+          "verdict": "beats"
+        },
+        {
+          "a": "greedy-bfs@1",
+          "b": "random@1",
+          "games": 200,
+          "fill": {
+            "paired": {
+              "mean": 0.102347,
+              "lo": 0.098149,
+              "hi": 0.106628
+            },
+            "unpaired": {
+              "mean": 0.102347,
+              "lo": 0.098105,
+              "hi": 0.106672
+            },
+            "verdict": "beats"
+          },
+          "speed": null,
+          "verdict": "beats"
+        },
+        {
+          "a": "random-safe@1",
+          "b": "hamiltonian@1",
+          "games": 200,
+          "fill": {
+            "paired": {
+              "mean": -0.997977,
+              "lo": -0.998244,
+              "hi": -0.997703
+            },
+            "unpaired": {
+              "mean": -0.997977,
+              "lo": -0.998233,
+              "hi": -0.997709
+            },
+            "verdict": "loses"
+          },
+          "speed": {
+            "games": 0,
+            "paired": {
+              "mean": 0,
+              "lo": 0,
+              "hi": 0
+            },
+            "verdict": "ties"
+          },
+          "verdict": "loses"
+        },
+        {
+          "a": "random-safe@1",
+          "b": "survival@1",
+          "games": 200,
+          "fill": {
+            "paired": {
+              "mean": -0.97073,
+              "lo": -0.981416,
+              "hi": -0.958183
+            },
+            "unpaired": {
+              "mean": -0.97073,
+              "lo": -0.981265,
+              "hi": -0.957993
+            },
+            "verdict": "loses"
+          },
+          "speed": null,
+          "verdict": "loses"
+        },
+        {
+          "a": "random-safe@1",
+          "b": "greedy-bfs@1",
+          "games": 200,
+          "fill": {
+            "paired": {
+              "mean": -0.100524,
+              "lo": -0.104666,
+              "hi": -0.096249
+            },
+            "unpaired": {
+              "mean": -0.100524,
+              "lo": -0.104794,
+              "hi": -0.096321
+            },
+            "verdict": "loses"
+          },
+          "speed": null,
+          "verdict": "loses"
+        },
+        {
+          "a": "random-safe@1",
+          "b": "random@1",
+          "games": 200,
+          "fill": {
+            "paired": {
+              "mean": 0.001823,
+              "lo": 0.001555,
+              "hi": 0.002096
+            },
+            "unpaired": {
+              "mean": 0.001823,
+              "lo": 0.001555,
+              "hi": 0.002101
+            },
+            "verdict": "beats"
+          },
+          "speed": null,
+          "verdict": "beats"
+        },
+        {
+          "a": "random@1",
+          "b": "hamiltonian@1",
+          "games": 200,
+          "fill": {
+            "paired": {
+              "mean": -0.999799,
+              "lo": -0.999866,
+              "hi": -0.999727
+            },
+            "unpaired": {
+              "mean": -0.999799,
+              "lo": -0.999866,
+              "hi": -0.999727
+            },
+            "verdict": "loses"
+          },
+          "speed": {
+            "games": 0,
+            "paired": {
+              "mean": 0,
+              "lo": 0,
+              "hi": 0
+            },
+            "verdict": "ties"
+          },
+          "verdict": "loses"
+        },
+        {
+          "a": "random@1",
+          "b": "survival@1",
+          "games": 200,
+          "fill": {
+            "paired": {
+              "mean": -0.972553,
+              "lo": -0.983339,
+              "hi": -0.959247
+            },
+            "unpaired": {
+              "mean": -0.972553,
+              "lo": -0.983038,
+              "hi": -0.959671
+            },
+            "verdict": "loses"
+          },
+          "speed": null,
+          "verdict": "loses"
+        },
+        {
+          "a": "random@1",
+          "b": "greedy-bfs@1",
+          "games": 200,
+          "fill": {
+            "paired": {
+              "mean": -0.102347,
+              "lo": -0.106577,
+              "hi": -0.09806
+            },
+            "unpaired": {
+              "mean": -0.102347,
+              "lo": -0.106544,
+              "hi": -0.098166
+            },
+            "verdict": "loses"
+          },
+          "speed": null,
+          "verdict": "loses"
+        },
+        {
+          "a": "random@1",
+          "b": "random-safe@1",
+          "games": 200,
+          "fill": {
+            "paired": {
+              "mean": -0.001823,
+              "lo": -0.00209,
+              "hi": -0.001555
+            },
+            "unpaired": {
+              "mean": -0.001823,
+              "lo": -0.002101,
+              "hi": -0.001555
+            },
+            "verdict": "loses"
+          },
+          "speed": null,
+          "verdict": "loses"
+        }
+      ]
+    }
+  ]
+}

@@ -20,3 +20,17 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+
+  bench:
+    # Plays the dev set (320 games per agent) and fails if any baseline's
+    # result moved. An intended change bumps the agent's version or reruns
+    # `npm run bench -- --set dev --update` in the same pull request.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run bench -- --set dev --check

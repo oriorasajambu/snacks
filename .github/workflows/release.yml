@@ -4,6 +4,8 @@ name: Release
 # package.json) that has no tag yet. To release: bump "version" in
 # package.json, add a "## <version>" section to CHANGELOG.md, and merge to
 # main. Runs again harmlessly on every push: an existing tag is left alone.
+# Before tagging it replays the benchmark's test set; any game that differs
+# from bench/results/test stops the release.
 
 on:
   push:
@@ -56,6 +58,16 @@ jobs:
           npm test
           npm run build
 
+      - name: Check the benchmark's test set before releasing
+        if: steps.version.outputs.exists == 'false'
+        run: npm run bench -- --set test --check
+
+      - name: Package the benchmark report
+        if: steps.version.outputs.exists == 'false'
+        run: |
+          cd bench/out/test
+          zip -qr "../../../snacks-bench-${{ steps.version.outputs.tag }}.zip" .
+
       - name: Write release notes from the changelog
         if: steps.version.outputs.exists == 'false'
         run: node scripts/release-notes.mjs "${{ steps.version.outputs.version }}" > release-notes.md
@@ -73,6 +85,7 @@ jobs:
         run: |
           gh release create "${{ steps.version.outputs.tag }}" \
             "snacks-${{ steps.version.outputs.tag }}.zip" \
+            "snacks-bench-${{ steps.version.outputs.tag }}.zip" \
             --target "$GITHUB_SHA" \
             --title "Snacks ${{ steps.version.outputs.version }}" \
             --notes-file release-notes.md
