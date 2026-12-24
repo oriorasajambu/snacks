@@ -2,7 +2,7 @@ import { isOver } from '../engine';
 import type { Cell, Dir, GameConfig, GameEvent, GameState } from '../engine';
 import { tickMs } from '../game/presets';
 import { DirectionQueue } from '../input/directionQueue';
-import { FixedLoop } from '../loop/fixedLoop';
+import { FixedLoop, MAX_TICKS_PER_FRAME } from '../loop/fixedLoop';
 import type { BoardRenderer } from '../render/renderer';
 import { CELL } from '../render/renderer';
 import { Recorder, ReplayPlayer } from '../replay';
@@ -83,6 +83,11 @@ export class GameSession {
     this.pickFoodLook();
     this.loop = new FixedLoop({
       tickMs: () => tickMs(config.preset, this.source.state.score) / this.speed,
+      // Fast replays (16x, 64x) need more ticks per frame than live play allows.
+      maxTicksPerFrame: () =>
+        this.watching
+          ? Math.max(MAX_TICKS_PER_FRAME, Math.ceil(MAX_TICKS_PER_FRAME * this.speed))
+          : MAX_TICKS_PER_FRAME,
       tick: () => this.tick(),
       render: (alpha) => {
         this.alpha = alpha;

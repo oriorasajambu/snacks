@@ -1,5 +1,6 @@
+import { agentInfo, BASELINE_INFO, DEFAULT_WATCH_AGENT, WATCH_BOARDS } from '../ai/catalog';
 import { Sfx } from '../audio/sfx';
-import type { Dir, GameEvent, GameState, PresetId } from '../engine';
+import type { Dir, GameConfig, GameEvent, GameState, PresetId } from '../engine';
 import { dailyFor, dayNumber, msUntilNextDay, shareText } from '../daily/daily';
 import { PRESETS, PRESET_ORDER } from '../game/presets';
 import { createDpad } from '../input/dpad';
@@ -23,18 +24,36 @@ import {
   ShareLinkError,
 } from '../replay/share';
 import type { SharedRun } from '../replay/share';
-import { configFor } from './modes';
+import { configFor, randomSeed } from './modes';
 import type { Mode } from './modes';
 import { setupPwa } from './pwa';
 import { GameSession, lastSecondsTick } from './session';
 
 /** Which screen is up. Menus cover the whole app; in-game states sit on the board. */
-type Screen = 'title' | 'picker' | 'settings' | 'best' | 'game' | 'replay' | 'shared';
+type Screen = 'title' | 'picker' | 'settings' | 'best' | 'game' | 'replay' | 'shared' | 'ai';
 type GameView = 'ready' | 'playing' | 'paused' | 'countdown' | 'over';
 
 const COUNTDOWN_STEP_MS = 600;
 const CLIP_MS = 3000;
-const SPEEDS = [1, 2, 4] as const;
+const SPEEDS = [1, 2, 4, 16, 64] as const;
+
+/** What the Watch AI screen has picked. */
+interface AiChoice {
+  agentId: string;
+  size: number;
+  seedKind: 'daily' | 'random' | 'number';
+  seed: number;
+}
+
+/** How a replay is being watched: its label and, for AI runs, the run to share. */
+interface WatchOptions {
+  clip?: boolean;
+  exit: () => void;
+  /** Shown in the HUD instead of REPLAY, like SURVIVAL for an AI run. */
+  label?: string;
+  /** An AI run: adds Share and "Last 3s" to the replay controls. */
+  ai?: SharedRun;
+}
 
 interface OverInfo {
   state: GameState;
@@ -54,6 +73,14 @@ export class App {
   /** Set when a new version is waiting; shown only outside a run. */
   private pendingUpdate: (() => void) | null = null;
   private replayExit: () => void = () => this.showTitle();
+  private watching: WatchOptions | null = null;
+  private aiChoice: AiChoice = {
+    agentId: DEFAULT_WATCH_AGENT,
+    size: 20,
+    seedKind: 'daily',
+    seed: 1,
+  };
+  private aiWorker: Worker | null = null;
   private readonly renderer: BoardRenderer;
   private session!: GameSession;
   private mode: Mode = { kind: 'classic', preset: 'normal' };
@@ -474,6 +501,11 @@ export class App {
         ),
         h(
           'button',
+          { class: 'btn secondary', type: 'button', onclick: () => this.showWatchAi() },
+          'Watch AI',
+        ),
+        h(
+          'button',
           { class: 'btn secondary', type: 'button', onclick: () => this.showSettings() },
           'Settings',
         ),
@@ -790,13 +822,14 @@ export class App {
   // ---------- replays ----------
 
   /** Watches a replay on the board. `clip` plays only the last few seconds. */
-  private watch(replay: Replay, opts: { clip?: boolean; exit: () => void }): void {
+  private watch(replay: Replay, opts: WatchOptions): void {
     if (!isPlayable(replay)) {
       this.toast('This replay is from an older version');
       return;
     }
     window.clearTimeout(this.countdownTimer);
     this.replayExit = opts.exit;
+    this.watching = opts;
     const fromTick = opts.clip ? lastSecondsTick(replay, CLIP_MS) : 0;
     this.renderer.effects.clear();
     this.renderer.setBoard(replay.config.width, replay.config.height);
@@ -814,7 +847,7 @@ export class App {
     this.el.pause.disabled = false;
     this.el.score.textContent = String(this.session.state.score);
     this.el.best.textContent = String(replay.score);
-    this.el.modeLabel.textContent = opts.clip ? 'LAST 3S' : 'REPLAY';
+    this.el.modeLabel.textContent = opts.label ?? (opts.clip ? 'LAST 3S' : 'REPLAY');
     this.layout();
     this.renderReplayBar();
   }
@@ -839,12 +872,12 @@ export class App {
     this.el.replayBar.replaceChildren(
       h(
         'div',
-        { class: 'replay-bar-inner' },
+        { class: `replay-bar-inner${this.watching?.ai ? ' ai' : ''}` },
         h(
           'span',
           { class: `rec${s.isPaused ? ' paused' : ''}` },
           h('span', { class: 'rec-dot', 'aria-hidden': 'true' }),
-          s.isPaused ? 'PAUSED' : 'REPLAY',
+          s.isPaused ? 'PAUSED' : this.watching?.ai ? 'AI REPLAY' : 'REPLAY',
         ),
         h(
           'button',
@@ -852,9 +885,39 @@ export class App {
           s.isPaused ? 'Play' : 'Pause',
         ),
         speedBtn,
+        ...this.aiReplayChips(),
         h('button', { class: 'chip', type: 'button', onclick: () => this.replayExit() }, 'Exit'),
       ),
     );
+  }
+
+  /** Share and "Last 3s" for an AI run. Its games can be long: a Hamiltonian win is about 40,000 moves. */
+  private aiReplayChips(): HTMLElement[] {
+    const w = this.watching;
+    if (!w?.ai) return [];
+    const run = w.ai;
+    const chips = [
+      h(
+        'button',
+        { class: 'chip', type: 'button', onclick: () => void this.shareRun(run) },
+        'Share',
+      ),
+    ];
+    if (!w.clip) {
+      chips.push(
+        h(
+          'button',
+          {
+            class: 'chip',
+            type: 'button',
+            'aria-label': 'Skip to the last 3 seconds',
+            onclick: () => this.watch(run.replay, { ...w, clip: true }),
+          },
+          'Last 3s',
+        ),
+      );
+    }
+    return chips;
   }
 
   private toggleReplayPause(): void {
@@ -912,6 +975,133 @@ export class App {
         : PRESETS[this.mode.preset].label.toUpperCase();
   }
 
+  // ---------- watch AI ----------
+
+  private showWatchAi(): void {
+    this.stopAiWorker();
+    this.setScreen('ai');
+    this.el.overlay.replaceChildren();
+    const c = this.aiChoice;
+    const about = h('p', { class: 'stat-line dim ai-about' }, agentInfo(c.agentId)?.summary ?? '');
+    const seedInput = h('input', {
+      class: 'seed-input',
+      type: 'number',
+      min: 0,
+      max: 0xffffffff,
+      step: 1,
+      inputmode: 'numeric',
+      value: String(c.seed),
+      'aria-label': 'Seed number',
+    });
+    seedInput.hidden = c.seedKind !== 'number';
+    seedInput.addEventListener('input', () => {
+      const v = Number(seedInput.value);
+      if (Number.isInteger(v) && v >= 0 && v <= 0xffffffff) c.seed = v;
+    });
+    const agentSetting = setting(
+      'Agent',
+      BASELINE_INFO.map((e) => [e.id, e.label] as [string, string]),
+      c.agentId,
+      (v) => {
+        c.agentId = v;
+        about.textContent = agentInfo(v)?.summary ?? '';
+      },
+    );
+    agentSetting.querySelector('.segmented')?.classList.add('wrap');
+    this.menu(
+      h('h2', {}, 'WATCH AI'),
+      agentSetting,
+      about,
+      setting(
+        'Board',
+        WATCH_BOARDS.map((n) => [String(n), `${n}x${n}`] as [string, string]),
+        String(c.size),
+        (v) => {
+          c.size = Number(v);
+        },
+      ),
+      setting(
+        'Seed',
+        [
+          ['daily', 'Daily'],
+          ['random', 'Random'],
+          ['number', 'Number'],
+        ],
+        c.seedKind,
+        (v) => {
+          c.seedKind = v;
+          seedInput.hidden = v !== 'number';
+        },
+      ),
+      seedInput,
+      h(
+        'div',
+        { class: 'menu-buttons' },
+        h('button', { class: 'btn', type: 'button', onclick: () => this.startAiRun() }, 'Watch'),
+        h(
+          'button',
+          { class: 'btn secondary', type: 'button', onclick: () => this.showTitle() },
+          'Back',
+        ),
+      ),
+      h('p', { class: 'footer' }, 'AI runs never count toward your best scores or dailies.'),
+    );
+  }
+
+  /** Works the whole run out in a Web Worker, then plays it in the replay viewer. */
+  private startAiRun(): void {
+    const c = this.aiChoice;
+    const seed =
+      c.seedKind === 'daily'
+        ? dailyFor(new Date()).config.seed
+        : c.seedKind === 'random'
+          ? randomSeed()
+          : c.seed;
+    const config: GameConfig = { width: c.size, height: c.size, preset: 'normal', seed };
+    const { agentId } = c;
+    const label = this.agentLabel(agentId);
+    this.menu(
+      h('h2', {}, 'WATCH AI'),
+      h('p', { class: 'stat-line' }, `${label} is playing ${c.size}x${c.size}`),
+      h('div', { class: 'thinking', role: 'progressbar', 'aria-label': 'Working out the run' }),
+      h(
+        'button',
+        { class: 'btn secondary', type: 'button', onclick: () => this.showWatchAi() },
+        'Cancel',
+      ),
+    );
+    const done = (replay: Replay, error: string | null): void => {
+      this.stopAiWorker();
+      if (this.screen !== 'ai') return;
+      if (error) this.toast(`${label} stopped: ${error}`);
+      this.watch(replay, {
+        exit: () => this.showWatchAi(),
+        label: label.toUpperCase(),
+        ai: { replay, mode: { kind: 'ai', agentId } },
+      });
+    };
+    const worker = new Worker(new URL('./aiWorker.ts', import.meta.url), { type: 'module' });
+    this.aiWorker = worker;
+    worker.onmessage = (e: MessageEvent<{ replay: Replay; error: { message: string } | null }>) =>
+      done(e.data.replay, e.data.error?.message ?? null);
+    worker.onerror = () => {
+      this.stopAiWorker();
+      this.toast('The AI could not run');
+      this.showWatchAi();
+    };
+    worker.postMessage({ agentId, config });
+  }
+
+  /** An agent's menu name, or its id for one this version doesn't know. */
+  private agentLabel(id: string): string {
+    return agentInfo(id)?.label ?? id;
+  }
+
+  private stopAiWorker(): void {
+    this.aiWorker?.terminate();
+    this.aiWorker = null;
+  }
+
   // ---------- sharing ----------
 
   /** The run behind a replay, with the mode it was played in. */
@@ -926,6 +1116,9 @@ export class App {
   }
 
   private runTitle(run: SharedRun): string {
+    if (run.mode.kind === 'ai') {
+      return `Snacks AI ${this.agentLabel(run.mode.agentId)} · ${run.replay.score}`;
+    }
     if (run.mode.kind === 'daily')
       return `Snacks Daily #${dayNumber(run.mode.dayKey)} · ${run.replay.score}`;
     return `Snacks ${PRESETS[run.replay.config.preset].label} · ${run.replay.score}`;
@@ -1029,7 +1222,21 @@ export class App {
         playable
           ? h(
               'button',
-              { class: 'btn', type: 'button', onclick: () => this.watch(replay, { exit: back }) },
+              {
+                class: 'btn',
+                type: 'button',
+                onclick: () =>
+                  this.watch(
+                    replay,
+                    run.mode.kind === 'ai'
+                      ? {
+                          exit: back,
+                          label: this.agentLabel(run.mode.agentId).toUpperCase(),
+                          ai: run,
+                        }
+                      : { exit: back },
+                  ),
+              },
               'Watch',
             )
           : null,

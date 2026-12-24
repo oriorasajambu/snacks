@@ -168,7 +168,7 @@ async function shareLinks(set: BenchSet, reports: readonly BoardReport[]): Promi
         const run = playJob({ set, width, height, i: row.i, agentId: a.id });
         return shareUrl(
           GAME_URL,
-          await encodeShareCode({ replay: run.replay, mode: { kind: 'classic' } }),
+          await encodeShareCode({ replay: run.replay, mode: { kind: 'ai', agentId: a.id } }),
         );
       };
       links[key][a.id] = {
