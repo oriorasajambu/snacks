@@ -4,6 +4,10 @@ All notable changes to Snacks are recorded here. Versions follow [Semantic Versi
 
 ## Unreleased
 
+## 1.1.0 - 2026-12-24
+
+The AI baseline benchmark: five hand-written agents and frozen game lists that set the scores a trained model has to beat, plus a Watch AI screen to see them play. On the 20x20 test set (1,000 games), Hamiltonian fills 100% of the board, Survival 97.6%, Greedy 14.9%, Random safe 0.5% and Random 0.0%. Full numbers are in `bench/RESULTS.md`.
+
 ### Added
 
 - Watch AI, from the title screen: pick one of the five baseline agents, a 20x20 or 10x10 board and a seed (today's daily, a random one or a number), and watch it play in the replay viewer. The run is worked out in a Web Worker first, so what you see is exactly what the benchmark scores. Replays gain 16x and 64x speeds, and AI runs add Share and a jump to the last 3 seconds. AI runs never count toward your bests or dailies. Share links can carry an AI run, labelled with its agent.
