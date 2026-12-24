@@ -9,6 +9,8 @@ All notable changes to Snacks are recorded here. Versions follow [Semantic Versi
 ### Fixed
 
 - Leaving a replay with Exit, or going back to the menu, now stops it. Before, the run kept playing behind the menus with its sounds, and when it ended the game took it for your own run: it could save an AI run's score as your best and show a game-over panel on the title screen. This affected Watch AI and watching a saved best run.
+- Only your own runs can be saved as a best, a best run or a daily result: replays and AI runs never reach the code that saves scores, whatever screen you are on.
+- On the first visit after updating, the game checks your saved bests and daily results for runs an AI played (each baseline agent is replayed on the run's own board and seed, so only an exact match counts) and removes them, with a short message saying how many. A best that an AI run replaced can't be brought back; a daily keeps your first try as its best.
 
 ## 1.1.0 - 2026-12-24
 

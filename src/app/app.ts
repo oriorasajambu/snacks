@@ -1,4 +1,10 @@
-import { agentInfo, BASELINE_INFO, DEFAULT_WATCH_AGENT, WATCH_BOARDS } from '../ai/catalog';
+import {
+  agentInfo,
+  AI_AUDIT_VERSION,
+  BASELINE_INFO,
+  DEFAULT_WATCH_AGENT,
+  WATCH_BOARDS,
+} from '../ai/catalog';
 import { Sfx } from '../audio/sfx';
 import type { Dir, GameConfig, GameEvent, GameState, PresetId } from '../engine';
 import { dailyFor, dayNumber, msUntilNextDay, shareText } from '../daily/daily';
@@ -205,6 +211,7 @@ export class App {
     this.newSession();
     this.showTitle();
     void this.openSharedFromUrl();
+    this.removeSavedAiRuns();
     window.addEventListener('hashchange', () => void this.openSharedFromUrl());
     setupPwa((apply) => {
       this.pendingUpdate = apply;
@@ -267,15 +274,23 @@ export class App {
     const config = configFor(this.mode);
     this.renderer.effects.clear();
     this.renderer.setBoard(config.width, config.height);
-    this.session = new GameSession(
+    // Only the player's own live run may reach game over and be saved.
+    let session: GameSession | null = null;
+    const own = (): boolean => session !== null && this.session === session && !session.watching;
+    session = new GameSession(
       config,
       this.renderer,
       {
-        onEvents: (events, state) => this.onEvents(events, state),
-        onOver: (state, replay) => this.onOver(state, replay),
+        onEvents: (events, state) => {
+          if (own()) this.onEvents(events, state);
+        },
+        onOver: (state, replay) => {
+          if (own() && this.screen === 'game') this.onOver(state, replay);
+        },
       },
       { reducedMotion: this.reducedMotion },
     );
+    this.session = session;
     this.el.score.textContent = '0';
     this.el.best.textContent = String(this.currentBest());
     this.el.best.classList.remove('beaten');
@@ -338,11 +353,9 @@ export class App {
     }
   }
 
+  /** The player's run ended: the only place a score is saved. Never for a replay or an AI run. */
   private onOver(state: GameState, replay: Replay): void {
-    if (this.screen === 'replay') {
-      this.replayEnded();
-      return;
-    }
+    if (this.session.watching) return;
     const previousBest = this.currentBest();
     const newBest =
       this.mode.kind === 'daily'
@@ -1112,12 +1125,37 @@ export class App {
       this.toast('The AI could not run');
       this.showWatchAi();
     };
-    worker.postMessage({ agentId, config });
+    worker.postMessage({ type: 'play', agentId, config });
   }
 
   /** An agent's menu name, or its id for one this version doesn't know. */
   private agentLabel(id: string): string {
     return agentInfo(id)?.label ?? id;
+  }
+
+  /**
+   * Once per device: finds saved bests and daily runs that an AI played (1.1.0
+   * could save them by mistake) and removes them. Runs in the worker, since it
+   * replays each agent on each saved run's board.
+   */
+  private removeSavedAiRuns(): void {
+    if (this.store.aiAudit >= AI_AUDIT_VERSION) return;
+    const items = this.store.auditItems();
+    if (items.length === 0) {
+      this.store.removeAiRuns([], AI_AUDIT_VERSION);
+      return;
+    }
+    const worker = new Worker(new URL('./aiWorker.ts', import.meta.url), { type: 'module' });
+    worker.onmessage = (e: MessageEvent<{ ids: string[] }>) => {
+      worker.terminate();
+      const removed = this.store.removeAiRuns(e.data.ids, AI_AUDIT_VERSION);
+      if (removed === 0) return;
+      this.toast(`Removed ${removed} AI ${removed === 1 ? 'run' : 'runs'} from your bests`);
+      if (this.screen === 'title') this.showTitle();
+      else if (this.screen === 'best') this.showBest();
+    };
+    worker.onerror = () => worker.terminate(); // try again next visit
+    worker.postMessage({ type: 'audit', items });
   }
 
   private stopAiWorker(): void {
