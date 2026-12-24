@@ -13,7 +13,9 @@ export type SoundName =
   | 'portalOpen'
   | 'warp'
   | 'powerup'
-  | 'effectEnd';
+  | 'effectEnd'
+  | 'dash'
+  | 'dashReady';
 
 /**
  * Small sound effects made with Web Audio oscillators: no audio files to
@@ -117,6 +119,12 @@ export class Sfx {
         break;
       case 'powerup':
         [523, 784, 1047].forEach((f, i) => this.tone(f * p, t + i * 0.05, 0.08, 0.35, 'triangle'));
+        break;
+      case 'dash':
+        this.sweep(180 * p, 520 * p, t, 0.16, 0.3, 'sawtooth');
+        break;
+      case 'dashReady':
+        this.tone(1320 * p, t, 0.05, 0.18, 'triangle');
         break;
       case 'effectEnd':
         this.sweep(700 * p, 350 * p, t, 0.12, 0.2, 'triangle');

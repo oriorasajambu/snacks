@@ -144,6 +144,64 @@ button {
   opacity: 0.6;
 }
 
+/* ---------- Arcade dash button ---------- */
+
+.dash-btn {
+  display: none;
+  position: fixed;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 22px);
+  right: 18px;
+  z-index: 5;
+  width: 76px;
+  height: 76px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  /* The ring: full when ready, empties while dashing, refills while cooling down. */
+  background:
+    radial-gradient(circle at center, #1a2134 58%, transparent 59%),
+    conic-gradient(var(--ring, #ff9f1c) calc(var(--dash, 1) * 360deg), #2a3350 0);
+  box-shadow: 0 4px 0 #0a0e18;
+}
+
+.app[data-dash-side='left'] .dash-btn {
+  right: auto;
+  left: 18px;
+}
+
+.app[data-screen='game'][data-dash='on'][data-game='playing'] .dash-btn,
+.app[data-screen='game'][data-dash='on'][data-game='ready'] .dash-btn {
+  display: block;
+}
+
+.dash-btn[data-phase='on'] {
+  --ring: #ffd23f;
+}
+
+.dash-btn[data-phase='cool'] {
+  --ring: #5c6788;
+}
+
+.dash-btn.pressed {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #0a0e18;
+}
+
+.dash-label {
+  font-family: var(--font);
+  font-size: 9px;
+  color: var(--text);
+}
+
+.dash-btn[data-phase='cool'] .dash-label {
+  color: var(--text-dim);
+}
+
 /* ---------- HUD ---------- */
 
 .hud {

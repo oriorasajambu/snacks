@@ -77,3 +77,7 @@ export const EXTRA_US = 10 * SECOND;
 export const EXTRA_BLINK_US = 2 * SECOND;
 
 export const ITEM_SALT = 'snacks-items-v1';
+
+/** Dash: twice as fast while held, for up to 2 s, then a 6 s cooldown, even after a short tap. */
+export const DASH_MAX_US = 2 * SECOND;
+export const DASH_COOLDOWN_US = 6 * SECOND;

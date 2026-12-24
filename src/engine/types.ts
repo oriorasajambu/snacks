@@ -93,6 +93,18 @@ export interface ArcadeState {
   readonly effects: Effects;
   /** True while the cloak's time is up but the head is still on the body. */
   readonly cloakHeld: boolean;
+  readonly dash: DashState;
+}
+
+/**
+ * Dash: `ready`, `on` (until `untilUs` or the button is let go) or `cool`
+ * (until `untilUs`). `held` is the button as last seen, so a dash needs a
+ * fresh press.
+ */
+export interface DashState {
+  readonly phase: 'ready' | 'on' | 'cool';
+  readonly untilUs: number;
+  readonly held: boolean;
 }
 
 export type ItemKind = 'coffee' | 'ice' | 'mushroom' | 'cloak' | 'steak';
@@ -142,7 +154,11 @@ export type GameEvent =
   | { readonly type: 'effectEnded'; readonly kind: EffectKind }
   | { readonly type: 'extrasSpawned'; readonly cells: readonly Cell[] }
   | { readonly type: 'extraEaten'; readonly cell: Cell; readonly score: number }
-  | { readonly type: 'extraExpired'; readonly cell: Cell };
+  | { readonly type: 'extraExpired'; readonly cell: Cell }
+  /** Arcade dash. */
+  | { readonly type: 'dashStarted' }
+  | { readonly type: 'dashEnded' }
+  | { readonly type: 'dashReady' };
 
 export interface StepResult {
   readonly state: GameState;

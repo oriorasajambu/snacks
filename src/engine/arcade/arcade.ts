@@ -2,6 +2,7 @@ import type {
   ArcadeState,
   BoardItem,
   Cell,
+  DashState,
   Dir,
   EffectKind,
   Effects,
@@ -20,6 +21,8 @@ import { createRng, hashString, mix32, nextInt } from '../../rng';
 import { opposite, startCells } from '../engine';
 import {
   ARCADE_RULES,
+  DASH_COOLDOWN_US,
+  DASH_MAX_US,
   EFFECT_US,
   EXTRA_MAX,
   EXTRA_US,
@@ -151,6 +154,7 @@ function itemWait(rng: RngState): [number, RngState] {
 }
 
 export const NO_EFFECTS: Effects = { coffee: 0, ice: 0, mushroom: 0, cloak: 0 };
+export const DASH_READY: DashState = { phase: 'ready', untilUs: 0, held: false };
 
 /** True while an effect is on at this clock time. */
 export function effectOn(ar: ArcadeState, kind: EffectKind): boolean {
@@ -180,6 +184,7 @@ export function createArcade(config: GameConfig): GameState {
     extras: [],
     effects: NO_EFFECTS,
     cloakHeld: false,
+    dash: DASH_READY,
   };
   const open = foodCells(config, arcade, snake);
   if (open.length > 0) [food, rng] = draw(rng, open);
@@ -206,9 +211,36 @@ function speedOf(ar: ArcadeState, dash: boolean): SpeedEffects {
  * as given. The session uses it to time ticks on screen.
  */
 export function nextMoveUs(state: GameState, dashHeld = false): number {
-  void dashHeld;
   const ar = state.arcade as ArcadeState;
-  return moveUs(state.config.preset, state.score, speedOf(ar, false));
+  const dash = readDash(state, dashHeld).dash.phase === 'on';
+  return moveUs(state.config.preset, state.score, speedOf(ar, dash));
+}
+
+/**
+ * Step 1's dash part: a fresh press while ready starts a dash (never on the
+ * tick that starts the run), letting go ends one and starts the cooldown.
+ */
+function readDash(
+  state: GameState,
+  dashHeld: boolean,
+): { dash: DashState; event: GameEvent | null } {
+  const ar = state.arcade as ArcadeState;
+  const d = ar.dash;
+  if (!state.config.mods?.dash) return { dash: d, event: null };
+  const held = dashHeld;
+  if (d.phase === 'ready' && held && !d.held && state.status === 'playing') {
+    return {
+      dash: { phase: 'on', untilUs: ar.clockUs + DASH_MAX_US, held },
+      event: { type: 'dashStarted' },
+    };
+  }
+  if (d.phase === 'on' && !held) {
+    return {
+      dash: { phase: 'cool', untilUs: ar.clockUs + DASH_COOLDOWN_US, held },
+      event: { type: 'dashEnded' },
+    };
+  }
+  return { dash: held === d.held ? d : { ...d, held }, event: null };
 }
 
 /**
@@ -337,8 +369,7 @@ function placePortals(
  * 10. Check for a win.
  */
 export function stepArcade(state: GameState, input: Dir | null, dashHeld: boolean): StepResult {
-  void dashHeld;
-  const ar = state.arcade as ArcadeState;
+  let ar = state.arcade as ArcadeState;
   const mods = state.config.mods as Mods;
   if (state.status === 'dead' || state.status === 'won') return { state, events: [] };
 
@@ -358,9 +389,12 @@ export function stepArcade(state: GameState, input: Dir | null, dashHeld: boolea
     dir = want;
     events.push({ type: 'turned', dir });
   }
+  const dashRead = readDash(state, dashHeld);
+  if (dashRead.event) events.push(dashRead.event);
+  ar = { ...ar, dash: dashRead.dash };
 
   // 2. The move's length.
-  const len = moveUs(state.config.preset, state.score, speedOf(ar, false));
+  const len = moveUs(state.config.preset, state.score, speedOf(ar, ar.dash.phase === 'on'));
   const tick = state.tick + 1;
   const { width, height } = state.config;
   const board: Board = state.config;
@@ -440,6 +474,13 @@ export function stepArcade(state: GameState, input: Dir | null, dashHeld: boolea
     }
   }
   arc = { ...arc, effects };
+  if (arc.dash.phase === 'on' && clockUs >= arc.dash.untilUs) {
+    arc = { ...arc, dash: { ...arc.dash, phase: 'cool', untilUs: clockUs + DASH_COOLDOWN_US } };
+    events.push({ type: 'dashEnded' });
+  } else if (arc.dash.phase === 'cool' && clockUs >= arc.dash.untilUs) {
+    arc = { ...arc, dash: { ...arc.dash, phase: 'ready', untilUs: 0 } };
+    events.push({ type: 'dashReady' });
+  }
   if (arc.extras.some((e) => e.endsUs <= clockUs)) {
     for (const e of arc.extras) {
       if (e.endsUs <= clockUs) events.push({ type: 'extraExpired', cell: e.cell });
@@ -516,6 +557,7 @@ export function arcadeFingerprint(ar: ArcadeState): string {
     ar.nextItemUs,
     ar.extras.map((e) => `${cellText(e.cell)}-${e.endsUs}`).join(',') || '-',
     `${fx.coffee},${fx.ice},${fx.mushroom},${fx.cloak}${ar.cloakHeld ? 'h' : ''}`,
+    `${ar.dash.phase}:${ar.dash.untilUs}${ar.dash.held ? 'h' : ''}`,
     ar.itemRng.a,
     ar.itemRng.b,
     ar.itemRng.c,

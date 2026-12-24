@@ -159,7 +159,7 @@ function playArcade(config: GameConfig, ticks: number): Recorder {
 
 describe('Arcade replays', () => {
   it('records dash changes and plays back to the same states', () => {
-    const rec = playArcade(arcade(42), 400);
+    const rec = playArcade(arcade(42, { dash: true }), 400);
     const replay = rec.toReplay();
     expect(replay.v).toBe(ARCADE_REPLAY_FORMAT_VERSION);
     expect(replay.inputs.some(([, c]) => c === DASH_DOWN)).toBe(true);
@@ -173,6 +173,11 @@ describe('Arcade replays', () => {
       /* play */
     }
     expect(fingerprint(player.current)).toBe(fingerprint(rec.state));
+  });
+
+  it('records no dash inputs when the dash switch is off', () => {
+    const replay = playArcade(arcade(42), 200).toReplay();
+    expect(replay.inputs.every(([, c]) => c < 4)).toBe(true);
   });
 
   it('keeps Classic replays in format 1 with no dash inputs', () => {
