@@ -352,6 +352,8 @@ export class App {
       else if (e.type === 'died') this.sfx.play('crash');
       else if (e.type === 'won') this.sfx.play('win');
       else if (e.type === 'ate') this.sfx.play('eat', { score: state.score });
+      else if (e.type === 'teleported') this.sfx.play('warp');
+      else if (e.type === 'portalsOpened') this.sfx.play('portalOpen');
       if (e.type !== 'ate') continue;
       if (this.screen === 'replay') {
         this.el.score.textContent = String(state.score);
