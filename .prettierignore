@@ -4,3 +4,9 @@ coverage
 node_modules
 package-lock.json
 tests/golden
+dist-bench
+bench/out
+bench/results
+bench/timing
+bench/RESULTS.md
+bench/heldout-seeds.json
