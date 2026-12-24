@@ -1,8 +1,9 @@
-import type { Agent } from '..';
+import type { Action, Agent, Observation, RunContext } from '..';
+import { opposite } from '../../engine';
 import { BASELINE_INFO } from '../catalog';
 import { AgentRegistry } from '../registry';
 import { GreedyBfsAgent } from './greedy-bfs';
-import { HamiltonianBaseline, hasHamiltonianCycle } from './hamiltonian';
+import { HamiltonianBaseline, hasHamiltonianCycle, supportsArcade } from './hamiltonian';
 import { RandomAgent } from './random';
 import { SurvivalAgent } from './survival';
 
@@ -30,13 +31,31 @@ const FACTORIES: Readonly<Record<BaselineId, () => Agent>> = {
   'random@1': () => new RandomAgent(false),
 };
 
+/**
+ * Wraps a baseline for Arcade's black mushroom: the engine flips every
+ * direction while it's on, so the agent's choice is flipped back first.
+ * Classic observations have no effects, so Classic play is untouched.
+ */
+export function mushroomAware(inner: Agent): Agent {
+  return {
+    act(obs: Observation): Action {
+      const d = inner.act(obs);
+      return (obs.arcade?.effects.mushroom ?? 0) > 0 ? opposite(d) : d;
+    },
+    ...(inner.reset ? { reset: (ctx: RunContext) => inner.reset?.(ctx) } : {}),
+  };
+}
+
 export function registerBaselines(registry: AgentRegistry): AgentRegistry {
   for (const info of BASELINE_INFO) {
     const id = info.id as BaselineId;
+    const make = FACTORIES[id];
     registry.register({
       ...info,
-      create: FACTORIES[id],
-      ...(id === 'hamiltonian@1' ? { supports: hasHamiltonianCycle } : {}),
+      create: () => mushroomAware(make()),
+      ...(id === 'hamiltonian@1'
+        ? { supports: hasHamiltonianCycle, supportsMods: supportsArcade }
+        : {}),
     });
   }
   return registry;

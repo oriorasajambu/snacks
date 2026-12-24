@@ -1,5 +1,6 @@
 import {
   agentInfo,
+  agentPlays,
   AI_AUDIT_VERSION,
   BASELINE_INFO,
   DEFAULT_WATCH_AGENT,
@@ -54,6 +55,8 @@ const SPEEDS = [1, 2, 4, 16, 64] as const;
 interface AiChoice {
   agentId: string;
   size: number;
+  /** `classic`, or a named Arcade mix (20x20 only). */
+  mix: string;
   seedKind: 'daily' | 'random' | 'number';
   seed: number;
 }
@@ -92,6 +95,7 @@ export class App {
   private aiChoice: AiChoice = {
     agentId: DEFAULT_WATCH_AGENT,
     size: 20,
+    mix: 'classic',
     seedKind: 'daily',
     seed: 1,
   };
@@ -1345,18 +1349,35 @@ export class App {
       },
     );
     agentSetting.querySelector('.segmented')?.classList.add('wrap');
+    const boardSetting = setting(
+      'Board',
+      WATCH_BOARDS.map((n) => [String(n), `${n}x${n}`] as [string, string]),
+      String(c.size),
+      (v) => {
+        c.size = Number(v);
+      },
+    );
+    boardSetting.hidden = c.mix !== 'classic';
+    // Arcade mixes need Arcade (behind ?arcade=1 until the release) and play on 20x20.
+    if (!arcadeEnabled()) c.mix = 'classic';
+    const mixSetting = arcadeEnabled()
+      ? setting(
+          'Mode',
+          [['classic', 'Classic'], ...MIXES.map((m) => [m.id, m.label] as [string, string])],
+          c.mix,
+          (v) => {
+            c.mix = v;
+            boardSetting.hidden = v !== 'classic';
+          },
+        )
+      : null;
+    mixSetting?.querySelector('.segmented')?.classList.add('wrap');
     this.menu(
       h('h2', {}, 'WATCH AI'),
       agentSetting,
       about,
-      setting(
-        'Board',
-        WATCH_BOARDS.map((n) => [String(n), `${n}x${n}`] as [string, string]),
-        String(c.size),
-        (v) => {
-          c.size = Number(v);
-        },
-      ),
+      mixSetting,
+      boardSetting,
       setting(
         'Seed',
         [
@@ -1394,12 +1415,24 @@ export class App {
         : c.seedKind === 'random'
           ? randomSeed()
           : c.seed;
-    const config: GameConfig = { width: c.size, height: c.size, preset: 'normal', seed };
+    const mix = c.mix === 'classic' ? undefined : MIXES.find((m) => m.id === c.mix);
+    const size = mix ? 20 : c.size;
+    const config: GameConfig = {
+      width: size,
+      height: size,
+      preset: 'normal',
+      seed,
+      ...(mix ? { mods: modsFor(mix.features) } : {}),
+    };
     const { agentId } = c;
     const label = this.agentLabel(agentId);
+    if (!agentPlays(agentId, size, size, config.mods)) {
+      this.toast(`${label} can't play ${mix ? mix.label : 'this board'}`);
+      return;
+    }
     this.menu(
       h('h2', {}, 'WATCH AI'),
-      h('p', { class: 'stat-line' }, `${label} is playing ${c.size}x${c.size}`),
+      h('p', { class: 'stat-line' }, `${label} is playing ${mix ? mix.label : `${size}x${size}`}`),
       h('div', { class: 'thinking', role: 'progressbar', 'aria-label': 'Working out the run' }),
       h(
         'button',

@@ -1,5 +1,6 @@
-import type { Cell, Dir } from '../../engine';
+import type { Cell, Dir, Mods } from '../../engine';
 import type { Action, Agent, Observation, RunContext } from '..';
+import { mazeCycle } from '../../engine/arcade/maze';
 import { head } from './grid';
 
 /** A Hamiltonian cycle needs an even number of cells (the grid is bipartite). */
@@ -36,9 +37,40 @@ export function buildCycle(width: number, height: number): Int32Array {
   return next;
 }
 
+/**
+ * Arcade boards Hamiltonian can play: even ones, without fog (it can't plan
+ * round walls it can't see) or portals (one on its loop would throw it off).
+ */
+export function supportsArcade(mods: Mods): boolean {
+  return !mods.fog && !mods.portals;
+}
+
+/**
+ * Arcade's loop as `next[cell]` (-1 for walls): the walk round a spanning
+ * tree of the open 2x2 blocks (maze or not), grown from the head's block so
+ * the starting body lies along it.
+ */
+export function arcadeCycle(obs: Observation): Int32Array {
+  const { width, height } = obs;
+  const dirs = mazeCycle(obs.arcade?.walls ?? null, width, height, head(obs));
+  const DXS = [0, 1, 0, -1];
+  const DYS = [-1, 0, 1, 0];
+  const next = new Int32Array(width * height).fill(-1);
+  for (let i = 0; i < dirs.length; i++) {
+    const d = dirs[i] as number;
+    if (d < 0) continue;
+    const x = i % width;
+    const y = (i - x) / width;
+    next[i] = (y + (DYS[d] as number)) * width + x + (DXS[d] as number);
+  }
+  return next;
+}
+
 function reverseCycle(next: Int32Array): Int32Array {
-  const prev = new Int32Array(next.length);
-  for (let i = 0; i < next.length; i++) prev[next[i] as number] = i;
+  const prev = new Int32Array(next.length).fill(-1);
+  for (let i = 0; i < next.length; i++) {
+    if ((next[i] as number) >= 0) prev[next[i] as number] = i;
+  }
   return prev;
 }
 
@@ -59,7 +91,7 @@ export class HamiltonianBaseline implements Agent {
     const { width } = obs;
     const h = head(obs);
     if (!this.next) {
-      let next = buildCycle(width, obs.height);
+      let next = obs.arcade ? arcadeCycle(obs) : buildCycle(width, obs.height);
       const neck = obs.snake[1] as Cell | undefined;
       if (neck && next[h.y * width + h.x] === neck.y * width + neck.x) next = reverseCycle(next);
       this.next = next;
