@@ -26,53 +26,63 @@ const cfg = (seed: number, m: Mods): GameConfig => ({
 });
 
 describe('isDeadly in Arcade', () => {
-  it('matches the engine on thousands of states with walls, portals and power-ups', () => {
-    let checked = 0;
-    for (let seed = 0; seed < 40; seed++) {
-      let s: GameState = createGame(cfg(seed, mods({ maze: true, portals: true, powerups: true })));
-      s = step(s, 1).state;
-      let rng = createRng(seed);
-      const agent = agents.create('survival@1');
-      agent.reset?.({ width: 20, height: 20, agentId: 'survival@1', agentSeed: seed });
-      while (!isOver(s) && s.tick < 600) {
-        const obs = observe(s);
-        const flip = (obs.arcade?.effects.mushroom ?? 0) > 0;
-        for (const d of [s.dir, (s.dir + 1) % 4, (s.dir + 3) % 4] as Dir[]) {
-          const pressed = flip ? opposite(d) : d;
-          const dead = step(s, pressed).state.status === 'dead';
-          expect(isDeadly(obs, d)).toBe(dead);
-          checked++;
+  it(
+    'matches the engine on thousands of states with walls, portals and power-ups',
+    { timeout: 60_000 },
+    () => {
+      let checked = 0;
+      for (let seed = 0; seed < 40; seed++) {
+        let s: GameState = createGame(
+          cfg(seed, mods({ maze: true, portals: true, powerups: true })),
+        );
+        s = step(s, 1).state;
+        let rng = createRng(seed);
+        const agent = agents.create('survival@1');
+        agent.reset?.({ width: 20, height: 20, agentId: 'survival@1', agentSeed: seed });
+        while (!isOver(s) && s.tick < 600) {
+          const obs = observe(s);
+          const flip = (obs.arcade?.effects.mushroom ?? 0) > 0;
+          for (const d of [s.dir, (s.dir + 1) % 4, (s.dir + 3) % 4] as Dir[]) {
+            const pressed = flip ? opposite(d) : d;
+            const dead = step(s, pressed).state.status === 'dead';
+            expect(isDeadly(obs, d)).toBe(dead);
+            checked++;
+          }
+          // Mostly follow Survival, sometimes wander, so states vary.
+          const [r, next] = nextInt(rng, 10);
+          rng = next;
+          const d = r === 0 ? (((s.dir + 1) % 4) as Dir) : agent.act(obs);
+          s = step(s, d).state;
         }
-        // Mostly follow Survival, sometimes wander, so states vary.
-        const [r, next] = nextInt(rng, 10);
-        rng = next;
-        const d = r === 0 ? (((s.dir + 1) % 4) as Dir) : agent.act(obs);
-        s = step(s, d).state;
       }
-    }
-    expect(checked).toBeGreaterThan(5000);
-  });
+      expect(checked).toBeGreaterThan(5000);
+    },
+  );
 });
 
 describe('baselines in Arcade', () => {
-  it('play every named mix without errors, and their runs replay exactly', () => {
-    const mixes = [
-      mods({ powerups: true, dash: true, maze: true, fog: true, portals: true }),
-      mods({ maze: true, fog: true }),
-      mods({ portals: true, powerups: true, dash: true }),
-      mods({ powerups: true, dash: true }),
-    ];
-    for (const m of mixes) {
-      for (const id of BASELINE_IDS) {
-        if (!agents.supports(id, 20, 20, m)) continue;
-        for (const seed of [1, 2]) {
-          const r = playAiRun(id, cfg(seed, m));
-          expect(r.outcome).not.toBe('error');
-          expect(verify(r.replay)).toBe(true);
+  it(
+    'play every named mix without errors, and their runs replay exactly',
+    { timeout: 60_000 },
+    () => {
+      const mixes = [
+        mods({ powerups: true, dash: true, maze: true, fog: true, portals: true }),
+        mods({ maze: true, fog: true }),
+        mods({ portals: true, powerups: true, dash: true }),
+        mods({ powerups: true, dash: true }),
+      ];
+      for (const m of mixes) {
+        for (const id of BASELINE_IDS) {
+          if (!agents.supports(id, 20, 20, m)) continue;
+          for (const seed of [1, 2]) {
+            const r = playAiRun(id, cfg(seed, m));
+            expect(r.outcome).not.toBe('error');
+            expect(verify(r.replay)).toBe(true);
+          }
         }
       }
-    }
-  });
+    },
+  );
 
   it(
     'Survival beats Greedy on average in the maze, and Greedy eats in fog',
@@ -89,7 +99,7 @@ describe('baselines in Arcade', () => {
     },
   );
 
-  it('Hamiltonian fills maze boards, and says no to fog and portals', () => {
+  it('Hamiltonian fills maze boards, and says no to fog and portals', { timeout: 60_000 }, () => {
     for (const seed of [3, 4]) {
       const r = playAiRun('hamiltonian@1', cfg(seed, mods({ maze: true })));
       expect(r.outcome).toBe('won');

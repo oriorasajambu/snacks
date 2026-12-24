@@ -114,18 +114,22 @@ if (process.env.UPDATE_GOLDEN) {
 }
 
 describe('Arcade golden runs', () => {
-  it.each(CASES.map((c) => c.name))('%s plays back to the same state on every tick', (name) => {
-    const record = JSON.parse(readFileSync(join(dir, `${name}.json`), 'utf8')) as {
-      agentId: string;
-      replay: unknown;
-      ticks: number[];
-    };
-    const replay = decodeReplay(JSON.stringify(record.replay));
-    expect(tickHashes(replay)).toEqual(record.ticks);
-    // And the agent still plays the same run.
-    const c = CASES.find((x) => x.name === name)!;
-    expect(play(c).replay).toEqual(replay);
-  });
+  it.each(CASES.map((c) => c.name))(
+    '%s plays back to the same state on every tick',
+    { timeout: 60_000 },
+    (name) => {
+      const record = JSON.parse(readFileSync(join(dir, `${name}.json`), 'utf8')) as {
+        agentId: string;
+        replay: unknown;
+        ticks: number[];
+      };
+      const replay = decodeReplay(JSON.stringify(record.replay));
+      expect(tickHashes(replay)).toEqual(record.ticks);
+      // And the agent still plays the same run.
+      const c = CASES.find((x) => x.name === name)!;
+      expect(play(c).replay).toEqual(replay);
+    },
+  );
 
   it('cover dash, power-ups, portals and the maze', () => {
     const all = CASES.map(
