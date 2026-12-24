@@ -65,6 +65,7 @@ export class GameSession {
   private crash: { cell: Cell; start: number } | null = null;
   private overSent = false;
   private paused = false;
+  private stopped = false;
   private readonly crashMs: number;
   readonly watching: boolean;
   speed: number;
@@ -135,8 +136,25 @@ export class GameSession {
     this.prev = this.state;
   }
 
+  /**
+   * Ends the session for good: no more ticks, sounds or hooks, even if
+   * resumed. The last board stays drawn. Used when leaving a replay, so it
+   * can't keep playing behind the menus.
+   */
+  stop(): void {
+    this.stopped = true;
+    this.paused = true;
+    this.loop.stop();
+    this.alpha = 1;
+    this.prev = this.state;
+  }
+
+  get isStopped(): boolean {
+    return this.stopped;
+  }
+
   resume(): void {
-    if (!this.paused) return;
+    if (!this.paused || this.stopped) return;
     this.paused = false;
     this.queue.clear();
     this.loop.resetClock();
@@ -212,7 +230,7 @@ export class GameSession {
   }
 
   private sendOver(): void {
-    if (this.overSent) return;
+    if (this.overSent || this.stopped) return;
     this.overSent = true;
     this.hooks.onOver?.(this.state, this.source.toReplay());
   }

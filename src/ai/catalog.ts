@@ -47,3 +47,9 @@ export const WATCH_BOARDS = [20, 10] as const;
 
 /** The agent the Watch AI screen starts on. */
 export const DEFAULT_WATCH_AGENT = 'survival@1';
+
+/**
+ * Bump to make every device check its saved runs for AI runs again (see
+ * src/ai/audit.ts). 1: AI runs saved as bests by the Watch AI bug in 1.1.0.
+ */
+export const AI_AUDIT_VERSION = 1;

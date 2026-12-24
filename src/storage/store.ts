@@ -43,6 +43,8 @@ export interface SaveData {
   best: Record<string, BestEntry>;
   /** Keyed by day number. */
   daily: Record<string, DailyEntry>;
+  /** The last check for AI runs saved as bests (see src/ai/audit.ts); 0 = never. */
+  aiAudit: number;
 }
 
 export function defaultSettings(): Settings {
@@ -57,7 +59,7 @@ export function defaultSettings(): Settings {
 }
 
 export function emptySave(): SaveData {
-  return { schema: SCHEMA_VERSION, settings: defaultSettings(), best: {}, daily: {} };
+  return { schema: SCHEMA_VERSION, settings: defaultSettings(), best: {}, daily: {}, aiAudit: 0 };
 }
 
 export function bestKey(preset: PresetId, width: number, height: number): string {
@@ -105,7 +107,8 @@ export function migrate(raw: unknown): SaveData {
     const prev = daily[key];
     if (!prev || e.best > prev.best) daily[key] = e;
   }
-  return { schema: SCHEMA_VERSION, settings, best, daily };
+  const aiAudit = typeof data.aiAudit === 'number' ? data.aiAudit : 0;
+  return { schema: SCHEMA_VERSION, settings, best, daily, aiAudit };
 }
 
 /** The bits of Storage we use, so tests can pass a fake. */
@@ -237,6 +240,56 @@ export class Store {
     for (const k of Object.keys(this.data.daily)) {
       if (Number(k) <= today - DAILY_KEEP_DAYS) delete this.data.daily[k];
     }
+  }
+
+  get aiAudit(): number {
+    return this.data.aiAudit;
+  }
+
+  /**
+   * Saved runs that have a replay, for the AI check. Ids are `best:<key>` and
+   * `daily:<day number>`.
+   */
+  auditItems(): { id: string; replay: Replay }[] {
+    const items: { id: string; replay: Replay }[] = [];
+    for (const [k, e] of Object.entries(this.data.best)) {
+      const replay = parse(e.replay);
+      if (replay) items.push({ id: `best:${k}`, replay });
+    }
+    for (const [k, e] of Object.entries(this.data.daily)) {
+      const replay = parse(e.replay);
+      if (replay) items.push({ id: `daily:${k}`, replay });
+    }
+    return items;
+  }
+
+  /**
+   * Removes saved runs an AI played (ids from `auditItems`) and records that
+   * the check at `version` is done. A best goes entirely; the player's run it
+   * replaced is not known. A daily keeps the player's first try as its best,
+   * or goes if the AI run was its only attempt. Returns how many were removed.
+   */
+  removeAiRuns(ids: readonly string[], version: number): number {
+    let removed = 0;
+    for (const id of ids) {
+      const [kind, key] = [id.slice(0, id.indexOf(':')), id.slice(id.indexOf(':') + 1)];
+      if (kind === 'best' && this.data.best[key]) {
+        delete this.data.best[key];
+        removed++;
+      } else if (kind === 'daily' && this.data.daily[key]) {
+        const e = this.data.daily[key];
+        if (e.attempts <= 1) delete this.data.daily[key];
+        else {
+          e.attempts -= 1;
+          e.best = e.first;
+          delete e.replay;
+        }
+        removed++;
+      }
+    }
+    this.data.aiAudit = version;
+    this.save();
+    return removed;
   }
 
   /** For tests and the settings screen. */
