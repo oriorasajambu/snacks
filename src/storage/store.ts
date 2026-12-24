@@ -16,6 +16,8 @@ export interface Settings {
   reducedMotion: boolean | null;
   controls: ControlStyle;
   dpadSide: 'left' | 'right';
+  /** Arcade's dash button. It moves to the other side when the D-pad is on this one. */
+  dashSide: 'left' | 'right';
   theme: string;
   lastPreset: PresetId;
 }
@@ -53,6 +55,7 @@ export function defaultSettings(): Settings {
     reducedMotion: null,
     controls: 'swipe',
     dpadSide: 'right',
+    dashSide: 'right',
     theme: 'classic',
     lastPreset: 'normal',
   };
@@ -98,6 +101,7 @@ export function migrate(raw: unknown): SaveData {
     reducedMotion: typeof s.reducedMotion === 'boolean' ? s.reducedMotion : null,
     controls: s.controls === 'dpad' || s.controls === 'both' ? s.controls : 'swipe',
     dpadSide: s.dpadSide === 'left' ? 'left' : 'right',
+    dashSide: s.dashSide === 'left' ? 'left' : 'right',
     theme: typeof s.theme === 'string' ? s.theme : 'classic',
     lastPreset:
       s.lastPreset === 'chill' || s.lastPreset === 'frenzy' || s.lastPreset === 'normal'

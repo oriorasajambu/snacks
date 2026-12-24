@@ -18,7 +18,7 @@ import { bindSwipe } from '../input/swipe';
 import { BoardRenderer } from '../render/renderer';
 import { drawLogoSnake } from '../render/sprites';
 import { EFFECT_COLORS, ITEM_LABELS } from '../render/items';
-import { EFFECT_US } from '../engine/arcade/rules';
+import { DASH_COOLDOWN_US, DASH_MAX_US, EFFECT_US } from '../engine/arcade/rules';
 import type { EffectKind } from '../engine';
 import { isPlayable } from '../replay';
 import type { Replay } from '../replay';
@@ -119,6 +119,7 @@ export class App {
     toast: HTMLElement;
     replayBar: HTMLElement;
     fxBar: HTMLElement;
+    dash: HTMLButtonElement;
   };
   /** What the effect chips last showed, so they're only redrawn when it changes. */
   private fxKey = '';
@@ -162,9 +163,15 @@ export class App {
       createDpad((d) => this.onDir(d)),
       replayBar,
     );
+    // Arcade's dash button: hold to dash. Shown only in a run with dash on.
+    const dash = h(
+      'button',
+      { class: 'dash-btn', type: 'button', 'aria-label': 'Dash (hold)', tabindex: -1 },
+      h('span', { class: 'dash-label', 'aria-hidden': 'true' }, 'DASH'),
+    );
     const menu = h('div', { class: 'menu-layer' });
     const toast = h('div', { class: 'toast', role: 'status' });
-    const root = h('div', { class: 'app' }, hud, stage, controls, menu, toast);
+    const root = h('div', { class: 'app' }, hud, stage, controls, dash, menu, toast);
     mount.replaceChildren(root);
     this.el = {
       root,
@@ -178,7 +185,23 @@ export class App {
       toast,
       replayBar,
       fxBar,
+      dash,
     };
+    const dashDown = (e: PointerEvent) => {
+      e.preventDefault();
+      dash.setPointerCapture?.(e.pointerId);
+      dash.classList.add('pressed');
+      this.setDash(true);
+    };
+    const dashUp = () => {
+      dash.classList.remove('pressed');
+      this.setDash(false);
+    };
+    dash.addEventListener('pointerdown', dashDown);
+    dash.addEventListener('pointerup', dashUp);
+    dash.addEventListener('pointercancel', dashUp);
+    dash.addEventListener('lostpointercapture', dashUp);
+    dash.addEventListener('contextmenu', (e) => e.preventDefault());
 
     this.renderer = new BoardRenderer(canvas);
     this.renderer.setTheme(getTheme(this.store.settings.theme));
@@ -215,6 +238,8 @@ export class App {
         if (this.screen === 'game' && this.gameView === 'over') this.startRun();
       },
       onBack: () => this.back(),
+      onDash: (held) => this.setDash(held),
+      dashActive: () => this.dashOn(),
     });
     bindSwipe(root, {
       enabled: () =>
@@ -258,6 +283,34 @@ export class App {
     requestAnimationFrame(frame);
   }
 
+  /** True in a live Arcade run with the dash switch on. */
+  private dashOn(): boolean {
+    return (
+      this.screen === 'game' &&
+      this.mode.kind === 'arcade' &&
+      this.mode.mods.dash &&
+      !this.session.watching
+    );
+  }
+
+  private setDash(held: boolean): void {
+    if (!held || (this.dashOn() && this.gameView === 'playing')) this.session.setDash(held);
+  }
+
+  /** Shows or hides the dash button, on the side the settings pick (away from the D-pad). */
+  private placeDash(): void {
+    const s = this.store.settings;
+    const dpadShown = s.controls !== 'swipe';
+    const side =
+      dpadShown && s.dpadSide === s.dashSide
+        ? s.dashSide === 'left'
+          ? 'right'
+          : 'left'
+        : s.dashSide;
+    this.el.root.dataset.dashSide = side;
+    this.el.root.dataset.dash = this.dashOn() ? 'on' : 'off';
+  }
+
   /**
    * Arcade's effect chips: one per running effect, with a bar that empties
    * as it runs out. Redrawn only when what they show changes.
@@ -274,6 +327,7 @@ export class App {
         }
       }
     }
+    this.drawDashRing();
     const key = active.map((a) => `${a.kind}:${Math.ceil(a.left * 20)}`).join(' ');
     if (key === this.fxKey) return;
     this.fxKey = key;
@@ -289,6 +343,23 @@ export class App {
         ),
       ),
     );
+  }
+
+  /** The dash button's ring: empties while dashing, refills during the cooldown. */
+  private drawDashRing(): void {
+    const ar = this.session.state.arcade;
+    if (!ar || this.el.root.dataset.dash !== 'on') return;
+    const d = ar.dash;
+    let fill = 1;
+    if (d.phase === 'on') fill = Math.max(0, (d.untilUs - ar.clockUs) / DASH_MAX_US);
+    else if (d.phase === 'cool')
+      fill = 1 - Math.max(0, (d.untilUs - ar.clockUs) / DASH_COOLDOWN_US);
+    const b = this.el.dash;
+    b.style.setProperty('--dash', fill.toFixed(3));
+    if (b.dataset.phase !== d.phase) {
+      if (d.phase === 'ready' && b.dataset.phase === 'cool') this.sfx.play('dashReady');
+      b.dataset.phase = d.phase;
+    }
   }
 
   // ---------- settings and layout ----------
@@ -359,6 +430,7 @@ export class App {
     this.el.best.textContent = String(this.currentBest());
     this.el.best.classList.remove('beaten');
     this.el.modeLabel.textContent = this.modeLabel(true);
+    this.placeDash();
     this.layout();
   }
 
@@ -413,6 +485,7 @@ export class App {
       else if (e.type === 'teleported') this.sfx.play('warp');
       else if (e.type === 'powerup') this.sfx.play('powerup');
       else if (e.type === 'effectEnded') this.sfx.play('effectEnd');
+      else if (e.type === 'dashStarted') this.sfx.play('dash');
       else if (e.type === 'extraEaten') this.sfx.play('eat', { score: state.score });
       else if (e.type === 'portalsOpened') this.sfx.play('portalOpen');
       if (e.type !== 'ate' && e.type !== 'extraEaten') continue;
@@ -544,6 +617,7 @@ export class App {
     if (screen !== 'replay') this.stopReplay();
     this.screen = screen;
     this.el.root.dataset.screen = screen;
+    this.placeDash();
     if (screen !== 'replay') this.el.replayBar.replaceChildren();
     this.maybeShowUpdate();
     if (screen === 'game' || screen === 'replay') this.el.menu.replaceChildren();
@@ -817,6 +891,17 @@ export class App {
           this.applySettings();
         },
       ),
+      arcadeEnabled()
+        ? setting(
+            'Dash button side',
+            [
+              ['left', 'Left'],
+              ['right', 'Right'],
+            ],
+            s.dashSide,
+            (v) => this.store.updateSettings({ dashSide: v }),
+          )
+        : null,
       setting(
         'Theme',
         THEMES.map((t) => [t.id, t.name] as [string, string]),
@@ -915,6 +1000,7 @@ export class App {
   private setGameView(view: GameView, over?: OverInfo): void {
     this.gameView = view;
     this.el.root.dataset.game = view;
+    if (view !== 'playing') this.session.setDash(false);
     this.el.pause.disabled = view !== 'playing' && view !== 'paused';
     this.el.pause.setAttribute('aria-label', view === 'paused' ? 'Resume' : 'Pause');
     const o = this.el.overlay;

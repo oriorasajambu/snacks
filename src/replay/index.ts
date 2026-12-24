@@ -74,8 +74,8 @@ export class Recorder {
    */
   step(input: Dir | null, dashHeld = false): { state: GameState; events: readonly GameEvent[] } {
     const before = this.current;
-    const arcade = before.arcade !== undefined;
-    const held = arcade && dashHeld;
+    // Only an Arcade run with the dash switch on records the button.
+    const held = before.config.mods?.dash === true && dashHeld;
     if (held !== this.held) {
       this.inputs.push([before.tick, held ? DASH_DOWN : DASH_UP]);
       this.held = held;
