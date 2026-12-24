@@ -12,6 +12,7 @@ import type {
 import { createRng, nextInt } from '../../rng';
 import { opposite, startCells } from '../engine';
 import { ARCADE_RULES } from './rules';
+import { makeMaze } from './maze';
 import { moveUs } from './clock';
 import type { SpeedEffects } from './clock';
 
@@ -46,12 +47,17 @@ interface Board {
   readonly height: number;
 }
 
+/** Cells nothing may be placed on: maze walls (and, later, portals and items). */
+function blockedCells(board: Board, ar: ArcadeState): Uint8Array {
+  return ar.walls ? ar.walls.slice() : new Uint8Array(board.width * board.height);
+}
+
 /**
- * Open cells for the main food, in row-major order: not the snake (or, later,
- * walls, portals, power-ups and extra food).
+ * Open cells for the main food, in row-major order: not the snake or a wall
+ * (later also not portals, power-ups or extra food).
  */
-function foodCells(board: Board, snake: readonly Cell[]): Cell[] {
-  const taken = new Uint8Array(board.width * board.height);
+function foodCells(board: Board, ar: ArcadeState, snake: readonly Cell[]): Cell[] {
+  const taken = blockedCells(board, ar);
   for (const c of snake) taken[c.y * board.width + c.x] = 1;
   const out: Cell[] = [];
   for (let y = 0; y < board.height; y++) {
@@ -67,13 +73,14 @@ export function createArcade(config: GameConfig): GameState {
   const snake = startCells(width, height);
   let rng = createRng(config.seed);
   let food: Cell | null = null;
-  const open = foodCells(config, snake);
+  const walls = config.mods?.maze ? makeMaze(config.seed, width, height) : null;
+  const arcade: ArcadeState = { clockUs: 0, lastMoveUs: 0, walls };
+  const open = foodCells(config, arcade, snake);
   if (open.length > 0) {
     const [i, next] = nextInt(rng, open.length);
     rng = next;
     food = open[i] ?? null;
   }
-  const arcade: ArcadeState = { clockUs: 0, lastMoveUs: 0 };
   return {
     config,
     tick: 0,
@@ -138,11 +145,14 @@ export function stepArcade(state: GameState, input: Dir | null, dashHeld: boolea
   const next: Cell = { x: head.x + (DX[dir] ?? 0), y: head.y + (DY[dir] ?? 0) };
   const moved: ArcadeState = { ...ar, clockUs, lastMoveUs: len };
 
-  // 4. Collisions: the board's edge, then the body.
-  if (next.x < 0 || next.y < 0 || next.x >= width || next.y >= height) {
-    events.push({ type: 'died', cause: 'wall', cell: next });
+  // 4. Collisions: the board's edge, a maze wall, then the body.
+  const outside = next.x < 0 || next.y < 0 || next.x >= width || next.y >= height;
+  const maze = !outside && ar.walls !== null && ar.walls[next.y * width + next.x] === 1;
+  if (outside || maze) {
+    const cause = outside ? 'wall' : 'maze';
+    events.push({ type: 'died', cause, cell: next });
     return {
-      state: { ...state, tick, dir, status: 'dead', deathCause: 'wall', arcade: moved },
+      state: { ...state, tick, dir, status: 'dead', deathCause: cause, arcade: moved },
       events,
     };
   }
@@ -169,7 +179,7 @@ export function stepArcade(state: GameState, input: Dir | null, dashHeld: boolea
     food = null;
   }
   if (food === null) {
-    const open = foodCells(state.config, snake);
+    const open = foodCells(state.config, moved, snake);
     if (open.length > 0) {
       const [i, nextRng] = nextInt(rng, open.length);
       rng = nextRng;
@@ -179,7 +189,7 @@ export function stepArcade(state: GameState, input: Dir | null, dashHeld: boolea
   }
 
   // 10. A win: no open cell is left.
-  if (food === null && foodCells(state.config, snake).length === 0) {
+  if (food === null && foodCells(state.config, moved, snake).length === 0) {
     status = 'won';
     events.push({ type: 'won' });
   }

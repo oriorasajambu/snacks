@@ -70,6 +70,11 @@ export interface ArcadeState {
   readonly clockUs: number;
   /** Length of the last move, for screen timing and replay seeking. */
   readonly lastMoveUs: number;
+  /**
+   * Maze wall cells, row-major, 1 for a wall; null without the maze. Made
+   * once from the seed when the run is created and never changed.
+   */
+  readonly walls: Uint8Array | null;
 }
 
 export type GameEvent =
