@@ -4,6 +4,12 @@ All notable changes to Snacks are recorded here. Versions follow [Semantic Versi
 
 ## Unreleased
 
+## 1.1.1 - 2026-12-24
+
+### Fixed
+
+- Leaving a replay with Exit, or going back to the menu, now stops it. Before, the run kept playing behind the menus with its sounds, and when it ended the game took it for your own run: it could save an AI run's score as your best and show a game-over panel on the title screen. This affected Watch AI and watching a saved best run.
+
 ## 1.1.0 - 2026-12-24
 
 The AI baseline benchmark: five hand-written agents and frozen game lists that set the scores a trained model has to beat, plus a Watch AI screen to see them play. On the 20x20 test set (1,000 games), Hamiltonian fills 100% of the board, Survival 97.6%, Greedy 14.9%, Random safe 0.5% and Random 0.0%. Full numbers are in `bench/RESULTS.md`.

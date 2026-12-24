@@ -74,6 +74,8 @@ export class App {
   private pendingUpdate: (() => void) | null = null;
   private replayExit: () => void = () => this.showTitle();
   private watching: WatchOptions | null = null;
+  /** The session playing a replay, stopped as soon as the replay screen is left. */
+  private replaySession: GameSession | null = null;
   private aiChoice: AiChoice = {
     agentId: DEFAULT_WATCH_AGENT,
     size: 20,
@@ -440,6 +442,9 @@ export class App {
   }
 
   private setScreen(screen: Screen): void {
+    // Leaving a replay ends it, so it can't keep playing (and sounding) behind
+    // the menus, or reach game over and be taken for the player's own run.
+    if (screen !== 'replay') this.stopReplay();
     this.screen = screen;
     this.el.root.dataset.screen = screen;
     if (screen !== 'replay') this.el.replayBar.replaceChildren();
@@ -831,17 +836,30 @@ export class App {
     this.replayExit = opts.exit;
     this.watching = opts;
     const fromTick = opts.clip ? lastSecondsTick(replay, CLIP_MS) : 0;
+    this.stopReplay();
     this.renderer.effects.clear();
     this.renderer.setBoard(replay.config.width, replay.config.height);
-    this.session = new GameSession(
+    // Hooks act only while this session is still the replay on screen.
+    // (The constructor already applies the first input, before `session` is set; the
+    // HUD is reset below, so those first events can safely be skipped.)
+    let session: GameSession | null = null;
+    const live = (): boolean =>
+      session !== null && this.replaySession === session && this.screen === 'replay';
+    session = new GameSession(
       replay.config,
       this.renderer,
       {
-        onEvents: (events, state) => this.onEvents(events, state),
-        onOver: (state, r) => this.onOver(state, r),
+        onEvents: (events, state) => {
+          if (live()) this.onEvents(events, state);
+        },
+        onOver: () => {
+          if (live()) this.replayEnded();
+        },
       },
       { reducedMotion: this.reducedMotion, replay: { replay, fromTick, speed: 1 } },
     );
+    this.session = session;
+    this.replaySession = session;
     this.setScreen('replay');
     this.el.root.dataset.game = 'replay';
     this.el.pause.disabled = false;
@@ -918,6 +936,11 @@ export class App {
       );
     }
     return chips;
+  }
+
+  private stopReplay(): void {
+    this.replaySession?.stop();
+    this.replaySession = null;
   }
 
   private toggleReplayPause(): void {
