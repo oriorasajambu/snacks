@@ -42,6 +42,22 @@ export function agentInfo(id: string): AgentInfo | undefined {
   return BASELINE_INFO.find((a) => a.id === id);
 }
 
+/**
+ * Whether an agent can play a board, without loading agent code (menus use
+ * this; the registry gives the same answers). Hamiltonian needs an even
+ * number of cells, and in Arcade no fog or portals.
+ */
+export function agentPlays(
+  id: string,
+  width: number,
+  height: number,
+  mods?: { readonly fog: boolean; readonly portals: boolean },
+): boolean {
+  if (id !== 'hamiltonian@1') return true;
+  if ((width * height) % 2 !== 0) return false;
+  return !mods || (!mods.fog && !mods.portals);
+}
+
 /** Boards offered on the Watch AI screen. 30x30 is left out until it reads well on a phone. */
 export const WATCH_BOARDS = [20, 10] as const;
 

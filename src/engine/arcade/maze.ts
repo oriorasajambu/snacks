@@ -193,10 +193,15 @@ export function wallCount(walls: Walls | null): number {
  * 3 left) to leave each cell; -1 for walls. Each open block starts as a small
  * loop (down its left side, right along its bottom, up its right side, left
  * along its top), and the loops of blocks joined in a spanning tree (found
- * breadth-first from the first open block) are merged. Works on any even
+ * breadth-first from `root`'s block, or the first open block) are merged. Works on any even
  * board whose open blocks are connected, maze or not.
  */
-export function mazeCycle(walls: Walls | null, width: number, height: number): Int8Array {
+export function mazeCycle(
+  walls: Walls | null,
+  width: number,
+  height: number,
+  root?: { x: number; y: number },
+): Int8Array {
   const bw = width / 2;
   const bh = height / 2;
   const blocks = new Uint8Array(bw * bh);
@@ -220,7 +225,10 @@ export function mazeCycle(walls: Walls | null, width: number, height: number): I
   }
   // Spanning tree, breadth-first; merge each tree edge's two loops.
   const seen = new Uint8Array(blocks.length);
-  const start = blocks.indexOf(0);
+  // The tree grows from `root`'s block when given (an open one), so blocks
+  // next to it are joined first; otherwise from the first open block.
+  const rootBlock = root ? Math.floor(root.y / 2) * bw + Math.floor(root.x / 2) : -1;
+  const start = rootBlock >= 0 && blocks[rootBlock] === 0 ? rootBlock : blocks.indexOf(0);
   if (start < 0) return next;
   const queue: number[] = [start];
   seen[start] = 1;

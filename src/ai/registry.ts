@@ -1,4 +1,5 @@
 import type { Agent } from '.';
+import type { Mods } from '../engine';
 
 /**
  * Agent ids carry a version, so a result never sits under changed code:
@@ -17,6 +18,8 @@ export interface AgentEntry {
   readonly create: () => Agent;
   /** Boards the agent can't play, like a Hamiltonian cycle on an odd number of cells. */
   readonly supports?: (width: number, height: number) => boolean;
+  /** Arcade switches the agent can't play with (all can, unless this says no). */
+  readonly supportsMods?: (mods: Mods) => boolean;
 }
 
 /** A list of agents by id. The benchmark and the Watch AI screen both read one. */
@@ -52,8 +55,10 @@ export class AgentRegistry {
     return [...this.entries.values()];
   }
 
-  supports(id: string, width: number, height: number): boolean {
+  supports(id: string, width: number, height: number, mods?: Mods): boolean {
     const entry = this.get(id);
-    return entry.supports ? entry.supports(width, height) : true;
+    if (entry.supports && !entry.supports(width, height)) return false;
+    if (mods && entry.supportsMods && !entry.supportsMods(mods)) return false;
+    return true;
   }
 }

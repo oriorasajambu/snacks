@@ -33,16 +33,59 @@ export function candidates(obs: Observation): readonly Dir[] {
   return [d, ((d + 1) % 4) as Dir, ((d + 3) % 4) as Dir];
 }
 
+/** True when a known maze wall stands on this cell (Arcade). */
+export function isWall(obs: Observation, x: number, y: number): boolean {
+  const walls = obs.arcade?.walls;
+  return walls !== null && walls !== undefined && walls[y * obs.width + x] === 1;
+}
+
+/**
+ * Where the head lands moving into `cell`: the cell itself, or the other
+ * portal when `cell` is a known open portal (Arcade).
+ */
+export function land(obs: Observation, cell: Cell): Cell {
+  const p = obs.arcade?.portals;
+  if (!p) return cell;
+  if (p.a.x === cell.x && p.a.y === cell.y) return p.b;
+  if (p.b.x === cell.x && p.b.y === cell.y) return p.a;
+  return cell;
+}
+
+/**
+ * Portal partners by cell index (-1 for none), for searches that go through
+ * known portals; null when no pair is known.
+ */
+export function portalHops(obs: Observation): Int32Array | null {
+  const p = obs.arcade?.portals;
+  if (!p) return null;
+  const hop = new Int32Array(obs.width * obs.height).fill(-1);
+  hop[p.a.y * obs.width + p.a.x] = p.b.y * obs.width + p.b.x;
+  hop[p.b.y * obs.width + p.b.x] = p.a.y * obs.width + p.a.x;
+  return hop;
+}
+
+/** True while the cloak lets the head pass through the body (Arcade). */
+export function cloaked(obs: Observation): boolean {
+  return (obs.arcade?.effects.cloak ?? 0) > 0;
+}
+
 /**
  * True when moving in `dir` ends the run on the next tick, by the engine's
- * exact rule: off the board, or into the body. The tail cell is free unless
- * the move eats, because the tail stays on an eating tick. `dir` must not be
- * the reverse of the current direction (the engine ignores a reverse).
+ * exact rule: off the board, into a maze wall, or into the body (where a
+ * portal leads, and not while cloaked). The tail cell is free unless the move
+ * eats (food or an extra food), because the tail stays on an eating tick.
+ * `dir` must not be the reverse of the current direction (the engine ignores
+ * a reverse).
  */
 export function isDeadly(obs: Observation, dir: Dir): boolean {
-  const next = neighbour(head(obs), dir);
-  if (!inBounds(obs, next.x, next.y)) return true;
-  const eats = obs.food !== null && obs.food.x === next.x && obs.food.y === next.y;
+  const step = neighbour(head(obs), dir);
+  if (!inBounds(obs, step.x, step.y)) return true;
+  if (isWall(obs, step.x, step.y)) return true;
+  const next = land(obs, step);
+  if (cloaked(obs)) return false;
+  const eats =
+    (obs.food !== null && obs.food.x === next.x && obs.food.y === next.y) ||
+    (obs.arcade?.extras.some((e) => e.x === next.x && e.y === next.y) ?? false);
   const blockers = eats ? obs.snake.length : obs.snake.length - 1;
   for (let i = 0; i < blockers; i++) {
     const c = obs.snake[i];
@@ -61,7 +104,8 @@ export function safeMoves(obs: Observation): Dir[] {
  * cell on the next move. The head's own cell is marked too.
  */
 export function staticBlocked(obs: Observation): Uint8Array {
-  const blocked = new Uint8Array(obs.width * obs.height);
+  const walls = obs.arcade?.walls;
+  const blocked = walls ? walls.slice() : new Uint8Array(obs.width * obs.height);
   for (let i = 0; i < obs.snake.length - 1; i++) {
     const c = obs.snake[i] as Cell;
     blocked[c.y * obs.width + c.x] = BLOCKED;
@@ -78,6 +122,7 @@ export function bfsDistances(
   height: number,
   blocked: Uint8Array,
   from: Cell,
+  hops: Int32Array | null = null,
 ): Int32Array {
   const dist = new Int32Array(width * height).fill(-1);
   const queue = new Int32Array(width * height);
@@ -95,7 +140,9 @@ export function bfsDistances(
       const nx = x + (DX[d] as number);
       const ny = y + (DY[d] as number);
       if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
-      const j = ny * width + nx;
+      let j = ny * width + nx;
+      // Moving into a portal lands on the other one (Arcade).
+      if (hops && (hops[j] as number) >= 0) j = hops[j] as number;
       if (dist[j] !== -1 || blocked[j] === BLOCKED) continue;
       dist[j] = nd;
       queue[tailI++] = j;
@@ -105,10 +152,31 @@ export function bfsDistances(
 }
 
 /** How many cells are reachable from `from`, counting `from`, over cells not marked in `blocked`. */
-export function floodCount(width: number, height: number, blocked: Uint8Array, from: Cell): number {
+export function floodCount(
+  width: number,
+  height: number,
+  blocked: Uint8Array,
+  from: Cell,
+  hops: Int32Array | null = null,
+): number {
   if (blocked[from.y * width + from.x] === BLOCKED) return 0;
-  const dist = bfsDistances(width, height, blocked, from);
+  const dist = bfsDistances(width, height, blocked, from, hops);
   let n = 0;
   for (let i = 0; i < dist.length; i++) if (dist[i] !== -1) n++;
   return n;
+}
+
+/**
+ * Where to head for: the food, or under fog with the food out of view, the
+ * cell furthest along the food's direction on the board (Arcade).
+ */
+export function target(obs: Observation): Cell | null {
+  if (obs.food) return obs.food;
+  const b = obs.arcade?.foodBearing;
+  if (!b) return null;
+  const h = head(obs);
+  return {
+    x: b.dx > 0 ? obs.width - 1 : b.dx < 0 ? 0 : h.x,
+    y: b.dy > 0 ? obs.height - 1 : b.dy < 0 ? 0 : h.y,
+  };
 }

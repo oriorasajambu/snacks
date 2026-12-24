@@ -17,7 +17,7 @@ export function matchingBaseline(replay: Replay): string | null {
   if (replay.score < 1 || replay.ticks < MIN_TICKS) return null;
   const { width, height } = replay.config;
   for (const entry of agents.list()) {
-    if (!agents.supports(entry.id, width, height)) continue;
+    if (!agents.supports(entry.id, width, height, replay.config.mods)) continue;
     const r = playAiRun(entry.id, replay.config).replay;
     if (r.ticks !== replay.ticks || r.score !== replay.score) continue;
     if (r.inputs.length !== replay.inputs.length) continue;
