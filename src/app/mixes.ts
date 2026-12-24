@@ -27,6 +27,7 @@ export const BUILT: ReadonlySet<FeatureId> = new Set<FeatureId>([
   'portals',
   'powerups',
   'dash',
+  'fog',
 ]);
 
 export type MixId = 'party' | 'labyrinth' | 'warp' | 'rush' | 'custom';
