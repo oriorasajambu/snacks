@@ -54,3 +54,26 @@ export const PORTAL_APART = 8;
 
 /** Salts for the Arcade random streams; each feature draws from its own. */
 export const PORTAL_SALT = 'snacks-portals-v1';
+
+/** Power-ups: the first appears 6 to 10 s in; after one is eaten or gone, the next 6 to 10 s later. */
+export const ITEM_WAIT_MIN_MS = 6000;
+export const ITEM_WAIT_MAX_MS = 10000;
+/** A power-up stays on the board 8 s, blinking for its last 2. */
+export const ITEM_ON_BOARD_US = 8 * SECOND;
+export const ITEM_BLINK_US = 2 * SECOND;
+/** The order types are drawn in (evenly). */
+export const ITEM_KINDS = ['coffee', 'ice', 'mushroom', 'cloak', 'steak'] as const;
+/** How long each effect lasts. */
+export const EFFECT_US = {
+  coffee: 5 * SECOND,
+  ice: 5 * SECOND,
+  mushroom: 5 * SECOND,
+  cloak: 4 * SECOND,
+} as const;
+/** Steak: up to 3 extra foods at once, each lasting 10 s, never more than 6 on the board. */
+export const STEAK_EXTRAS = 3;
+export const EXTRA_MAX = 6;
+export const EXTRA_US = 10 * SECOND;
+export const EXTRA_BLINK_US = 2 * SECOND;
+
+export const ITEM_SALT = 'snacks-items-v1';

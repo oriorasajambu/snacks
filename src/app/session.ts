@@ -238,7 +238,7 @@ export class GameSession {
     const s = this.state;
     const fx = this.renderer.effects;
     for (const e of events) {
-      if (e.type === 'ate') {
+      if (e.type === 'ate' || e.type === 'extraEaten' || e.type === 'powerup') {
         const p = this.renderer.cellToBoard(e.cell);
         fx.burst(p.x + CELL / 2, p.y + CELL / 2, 10, 4);
       } else if (e.type === 'spawned') {

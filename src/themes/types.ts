@@ -66,6 +66,12 @@ export interface ThemeManifest {
     readonly wall: PixelSprite;
     /** Food looks. Which one appears is cosmetic and never touches the game. */
     readonly food: readonly PixelSprite[];
+    /**
+     * Optional: Arcade power-up sprites (8x8), by kind: coffee, ice, mushroom,
+     * cloak, steak. Any left out use the built-in ones in src/render/items.ts,
+     * drawn with their own colours.
+     */
+    readonly items?: Readonly<Partial<Record<string, PixelSprite>>>;
   };
   /** Particle colours for eating. */
   readonly particles: readonly string[];

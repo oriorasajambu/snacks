@@ -11,7 +11,9 @@ export type SoundName =
   | 'click'
   | 'pause'
   | 'portalOpen'
-  | 'warp';
+  | 'warp'
+  | 'powerup'
+  | 'effectEnd';
 
 /**
  * Small sound effects made with Web Audio oscillators: no audio files to
@@ -112,6 +114,12 @@ export class Sfx {
         break;
       case 'warp':
         this.sweep(250 * p, 1100 * p, t, 0.14, 0.3, 'sine');
+        break;
+      case 'powerup':
+        [523, 784, 1047].forEach((f, i) => this.tone(f * p, t + i * 0.05, 0.08, 0.35, 'triangle'));
+        break;
+      case 'effectEnd':
+        this.sweep(700 * p, 350 * p, t, 0.12, 0.2, 'triangle');
         break;
     }
   }
