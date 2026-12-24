@@ -39,7 +39,7 @@ export interface DailyEntry {
 export interface SaveData {
   schema: number;
   settings: Settings;
-  /** Keyed by `${preset}:${width}x${height}`. */
+  /** Keyed by `${preset}:${width}x${height}`, or `arcade:${mix}:${preset}:${width}x${height}`. */
   best: Record<string, BestEntry>;
   /** Keyed by day number. */
   daily: Record<string, DailyEntry>;
@@ -64,6 +64,16 @@ export function emptySave(): SaveData {
 
 export function bestKey(preset: PresetId, width: number, height: number): string {
   return `${preset}:${width}x${height}`;
+}
+
+/** Arcade bests are kept per named mix and speed. */
+export function arcadeBestKey(
+  mix: string,
+  preset: PresetId,
+  width: number,
+  height: number,
+): string {
+  return `arcade:${mix}:${preset}:${width}x${height}`;
 }
 
 /** Each entry upgrades data from schema N to N+1. */
@@ -179,10 +189,30 @@ export class Store {
     return parse(this.data.best[bestKey(preset, width, height)]?.replay);
   }
 
+  arcadeBest(mix: string, preset: PresetId, width = 20, height = 20): number {
+    return this.data.best[arcadeBestKey(mix, preset, width, height)]?.score ?? 0;
+  }
+
+  arcadeBestReplay(mix: string, preset: PresetId, width = 20, height = 20): Replay | null {
+    return parse(this.data.best[arcadeBestKey(mix, preset, width, height)]?.replay);
+  }
+
+  /** Records an Arcade run of a named mix. Returns true when it is a new best. */
+  recordArcadeRun(mix: string, replay: Replay, now: Date): boolean {
+    if (!replay.config.mods) return false;
+    const { preset, width, height } = replay.config;
+    return this.recordBest(arcadeBestKey(mix, preset, width, height), replay, now);
+  }
+
   /** Records a classic run. Returns true when it is a new best. */
   recordRun(replay: Replay, now: Date): boolean {
+    // An Arcade run is never a Classic best.
+    if (replay.config.mods) return false;
     const { preset, width, height } = replay.config;
-    const key = bestKey(preset, width, height);
+    return this.recordBest(bestKey(preset, width, height), replay, now);
+  }
+
+  private recordBest(key: string, replay: Replay, now: Date): boolean {
     const prev = this.data.best[key];
     if (replay.score <= 0 || (prev && replay.score <= prev.score)) return false;
     this.data.best[key] = {
