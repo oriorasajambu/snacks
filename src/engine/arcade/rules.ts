@@ -40,3 +40,17 @@ export interface Factor {
 export const COFFEE_FACTOR: Factor = { num: 3, den: 2 };
 export const ICE_FACTOR: Factor = { num: 3, den: 5 };
 export const DASH_FACTOR: Factor = { num: 2, den: 1 };
+
+/** Things placed by the game (portals, power-ups) land at least this many moves from the head. */
+export const PLACE_MIN_FROM_HEAD = 3;
+
+/** Portals: the first pair opens 8 s in, stays 10 s (blinking the last 2), then 5 s pass before the next. */
+export const PORTAL_FIRST_US = 8 * SECOND;
+export const PORTAL_OPEN_US = 10 * SECOND;
+export const PORTAL_BLINK_US = 2 * SECOND;
+export const PORTAL_GAP_US = 5 * SECOND;
+/** The two portals of a pair are at least this many cells apart. */
+export const PORTAL_APART = 8;
+
+/** Salts for the Arcade random streams; each feature draws from its own. */
+export const PORTAL_SALT = 'snacks-portals-v1';

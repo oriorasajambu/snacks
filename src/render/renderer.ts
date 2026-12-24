@@ -1,4 +1,5 @@
-import type { Cell, Dir, GameState } from '../engine';
+import type { Cell, Dir, GameState, PortalPair } from '../engine';
+import { PORTAL_BLINK_US } from '../engine/arcade/rules';
 import type { ThemeManifest } from '../themes/types';
 import { HEAD_SIZE } from '../themes/types';
 import { Effects } from './effects';
@@ -186,6 +187,7 @@ export class BoardRenderer {
     this.effects.update(dtMs);
     const ctx = this.bctx;
     ctx.drawImage(this.floor, 0, 0);
+    this.drawPortals(frame);
     this.drawFood(frame);
     this.drawSnake(frame);
     this.effects.draw(ctx, this.particleColors);
@@ -213,6 +215,48 @@ export class BoardRenderer {
   /** Board pixel position (top-left) of a grid cell. */
   cellToBoard(cell: Cell): { x: number; y: number } {
     return { x: (cell.x + 1) * this.cs, y: (cell.y + 1) * this.cs };
+  }
+
+  /**
+   * Portals: a ring with a dot running round it, both portals in the same
+   * colours so the pair reads as one. They blink for their last 2 seconds.
+   */
+  private drawPortals(frame: RenderFrame): void {
+    const ar = frame.cur.arcade;
+    const pair: PortalPair | null | undefined = ar?.portals;
+    if (!ar || !pair) return;
+    const closing = ar.clockUs >= pair.closesUs - PORTAL_BLINK_US;
+    if (closing && Math.floor(frame.time / 140) % 2 === 0) return;
+    const ctx = this.bctx;
+    const cs = this.cs;
+    const u = cs / CELL;
+    const px = (v: number) => Math.max(1, Math.round(v * u));
+    const spin = Math.floor(frame.time / 110) % 4;
+    const sq = (x: number, y: number, at: number, size: number, col: string) => {
+      ctx.fillStyle = col;
+      ctx.fillRect(x + Math.round(at * u), y + Math.round(at * u), px(size), px(size));
+    };
+    for (const c of [pair.a, pair.b]) {
+      const x = (c.x + 1) * cs;
+      const y = (c.y + 1) * cs;
+      // A round-cornered purple ring, a cyan ring inside it, dark in between.
+      ctx.fillStyle = '#c77dff';
+      ctx.fillRect(x + px(1), y, cs - px(2), cs);
+      ctx.fillRect(x, y + px(1), cs, cs - px(2));
+      sq(x, y, 1, 6, '#240046');
+      sq(x, y, 2, 4, '#4cc9f0');
+      sq(x, y, 3, 2, '#240046');
+      // The running dot: one corner of the outer ring at a time, clockwise.
+      const corners = [
+        [1, 0],
+        [7, 1],
+        [6, 7],
+        [0, 6],
+      ] as const;
+      const [cx, cy] = corners[spin] as readonly [number, number];
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x + Math.round(cx * u), y + Math.round(cy * u), px(1), px(1));
+    }
   }
 
   private drawFood(frame: RenderFrame): void {
@@ -254,8 +298,10 @@ export class BoardRenderer {
 
     const head = snake[0] as Cell;
     const prevHead = prev.snake[0] ?? head;
-    let hx = lerp(prevHead.x, head.x, a);
-    let hy = lerp(prevHead.y, head.y, a);
+    // Through a portal the head jumps; it never glides across the board.
+    const jumped = Math.abs(prevHead.x - head.x) + Math.abs(prevHead.y - head.y) > 1;
+    let hx = jumped ? head.x : lerp(prevHead.x, head.x, a);
+    let hy = jumped ? head.y : lerp(prevHead.y, head.y, a);
     if (frame.crash) {
       // Push the head a little into what it hit, slowly.
       const t = easeOut(frame.crash.t) * 0.45;
@@ -272,8 +318,9 @@ export class BoardRenderer {
     const tail = snake[n - 1] as Cell;
     const prevTail = prev.snake[prev.snake.length - 1] ?? tail;
     const grew = prev.snake.length < n;
-    const tx = grew ? tail.x : lerp(prevTail.x, tail.x, a);
-    const ty = grew ? tail.y : lerp(prevTail.y, tail.y, a);
+    const tailJumped = Math.abs(prevTail.x - tail.x) + Math.abs(prevTail.y - tail.y) > 1;
+    const tx = grew || tailJumped ? tail.x : lerp(prevTail.x, tail.x, a);
+    const ty = grew || tailJumped ? tail.y : lerp(prevTail.y, tail.y, a);
     pts[k++] = Math.round((tx + 1) * cs);
     pts[k++] = Math.round((ty + 1) * cs);
     const count = k / 2;
@@ -294,11 +341,11 @@ export class BoardRenderer {
     const hi = px(7);
     const one = Math.max(1, px(1));
     ctx.fillStyle = col.snakeOutline;
-    tube(ctx, pts, count, lo + one, hi);
+    tube(ctx, pts, count, lo + one, hi, cs);
     ctx.fillStyle = col.snakeHighlight;
-    tube(ctx, pts, count, lo, hi - one);
+    tube(ctx, pts, count, lo, hi - one, cs);
     ctx.fillStyle = col.snakeBody;
-    tube(ctx, pts, count, lo + one, hi - one);
+    tube(ctx, pts, count, lo + one, hi - one, cs);
 
     // Head sprite on top.
     const dir: Dir = cur.dir;
@@ -331,12 +378,16 @@ function tube(
   count: number,
   a: number,
   b: number,
+  cs: number,
 ): void {
+  // Points further apart than a cell are a portal crossing: no piece between them.
+  const cell = cs * 1.5;
   for (let i = 0; i < count - 1; i++) {
     const ax = pts[i * 2] as number;
     const ay = pts[i * 2 + 1] as number;
     const bx = pts[i * 2 + 2] as number;
     const by = pts[i * 2 + 3] as number;
+    if (Math.abs(ax - bx) + Math.abs(ay - by) > cell) continue;
     const x0 = Math.min(ax, bx) + a;
     const y0 = Math.min(ay, by) + a;
     const x1 = Math.max(ax, bx) + b;

@@ -75,6 +75,21 @@ export interface ArcadeState {
    * once from the seed when the run is created and never changed.
    */
   readonly walls: Uint8Array | null;
+  /** The portals' own random stream (timing is fixed; cells are drawn). */
+  readonly portalRng: RngState;
+  /** The open pair, or null. */
+  readonly portals: PortalPair | null;
+  /** When the next pair may open, on the game clock. */
+  readonly nextPortalUs: number;
+}
+
+/** Two linked portal cells. Entering either puts the head on the other. */
+export interface PortalPair {
+  readonly a: Cell;
+  readonly b: Cell;
+  readonly openedUs: number;
+  /** After this the pair closes, as soon as no part of the body is between them. */
+  readonly closesUs: number;
 }
 
 export type GameEvent =
@@ -83,7 +98,11 @@ export type GameEvent =
   | { readonly type: 'ate'; readonly cell: Cell; readonly score: number }
   | { readonly type: 'spawned'; readonly cell: Cell }
   | { readonly type: 'died'; readonly cause: DeathCause; readonly cell: Cell }
-  | { readonly type: 'won' };
+  | { readonly type: 'won' }
+  /** Arcade: the head went into one portal and came out of the other. */
+  | { readonly type: 'teleported'; readonly from: Cell; readonly to: Cell }
+  | { readonly type: 'portalsOpened'; readonly a: Cell; readonly b: Cell }
+  | { readonly type: 'portalsClosed' };
 
 export interface StepResult {
   readonly state: GameState;

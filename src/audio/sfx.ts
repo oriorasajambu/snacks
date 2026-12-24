@@ -1,7 +1,17 @@
 import type { ThemeSounds } from '../themes/types';
 
 export type SoundName =
-  'eat' | 'turn' | 'crash' | 'win' | 'newBest' | 'count' | 'go' | 'click' | 'pause';
+  | 'eat'
+  | 'turn'
+  | 'crash'
+  | 'win'
+  | 'newBest'
+  | 'count'
+  | 'go'
+  | 'click'
+  | 'pause'
+  | 'portalOpen'
+  | 'warp';
 
 /**
  * Small sound effects made with Web Audio oscillators: no audio files to
@@ -95,6 +105,13 @@ export class Sfx {
         break;
       case 'pause':
         this.sweep(600 * p, 300 * p, t, 0.12, 0.3, 'triangle');
+        break;
+      case 'portalOpen':
+        this.tone(392 * p, t, 0.08, 0.25, 'triangle');
+        this.tone(587 * p, t + 0.07, 0.12, 0.25, 'triangle');
+        break;
+      case 'warp':
+        this.sweep(250 * p, 1100 * p, t, 0.14, 0.3, 'sine');
         break;
     }
   }
